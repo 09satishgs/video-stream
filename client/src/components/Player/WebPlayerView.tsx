@@ -22,7 +22,9 @@ import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import SettingsIcon from '@mui/icons-material/Settings';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import SkipPreviousIcon from '@mui/icons-material/SkipPrevious';
 import SkipNextIcon from '@mui/icons-material/SkipNext';
+import ReplayIcon from '@mui/icons-material/Replay';
 import type { StreamModePref, VideoPlayerActions, VideoPlayerState } from '../../hooks/useVideoPlayer';
 import { formatBytes, formatDuration } from '../../utils/format';
 import { COLORS } from '../../theme';
@@ -237,8 +239,34 @@ export const WebPlayerView: React.FC<WebPlayerViewProps> = ({
         />
 
         <Stack direction="row" alignItems="center" spacing={1}>
+          <IconButton
+            onClick={actions.playPrev}
+            disabled={!state.prevVideo}
+            sx={{ color: COLORS.white, '&.Mui-disabled': { color: COLORS.grayBorder } }}
+            title="Previous Video"
+          >
+            <SkipPreviousIcon />
+          </IconButton>
+
           <IconButton onClick={actions.togglePlay} sx={{ color: COLORS.white }}>
             {state.isPlaying ? <PauseIcon /> : <PlayArrowIcon />}
+          </IconButton>
+
+          <IconButton
+            onClick={actions.playNext}
+            disabled={!state.nextVideo}
+            sx={{ color: COLORS.white, '&.Mui-disabled': { color: COLORS.grayBorder } }}
+            title="Next Video"
+          >
+            <SkipNextIcon />
+          </IconButton>
+
+          <IconButton
+            onClick={actions.restartVideo}
+            sx={{ color: COLORS.white }}
+            title="Restart from Beginning"
+          >
+            <ReplayIcon fontSize="small" />
           </IconButton>
 
           <IconButton onClick={actions.toggleMute} sx={{ color: COLORS.white }}>

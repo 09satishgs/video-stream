@@ -15,10 +15,10 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import PushPinIcon from '@mui/icons-material/PushPin';
-import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import { apiFetch } from '../api/client';
 import { MediaCard } from '../components/Common/MediaCard';
 import { ThumbnailDialog } from '../components/Common/ThumbnailDialog';
+import { BookmarkDialog } from '../components/Common/BookmarkDialog';
 import type { ExplorerItem } from '../types/api';
 import { formatBytes } from '../utils/format';
 import { COLORS } from '../theme';
@@ -42,6 +42,7 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuItem, setMenuItem] = useState<ExplorerItem | null>(null);
   const [thumbTarget, setThumbTarget] = useState<ExplorerItem | null>(null);
+  const [bookmarkTarget, setBookmarkTarget] = useState<ExplorerItem | null>(null);
 
   const loadDirectory = useCallback(async () => {
     setLoading(true);
@@ -200,33 +201,37 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
             <MenuItem value="size">Size</MenuItem>
             <MenuItem value="recent">Recent</MenuItem>
           </Select>
-          <Button
-            variant={selectMode ? 'contained' : 'outlined'}
-            startIcon={<CheckBoxIcon fontSize="small" />}
-            onClick={() => {
-              setSelectMode((s) => !s);
-              setSelectedPaths(new Set());
-            }}
-          >
-            Select
-          </Button>
         </Stack>
       </Stack>
 
-      {selectMode && selectedPaths.size > 0 && (
+      {selectMode && (
         <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 0.75, backgroundColor: COLORS.slateSurface, borderRadius: 1 }}>
           <Typography variant="caption" sx={{ flex: 1 }}>
-            {selectedPaths.size} selected
+            {selectedPaths.size} folder{selectedPaths.size === 1 ? '' : 's'} selected
           </Typography>
           <Button
             variant="contained"
             startIcon={<PushPinIcon fontSize="small" />}
+            disabled={selectedPaths.size === 0}
             onClick={() => handleBulkPin(true)}
           >
             Pin Folders
           </Button>
-          <Button variant="outlined" onClick={() => handleBulkPin(false)}>
+          <Button
+            variant="outlined"
+            disabled={selectedPaths.size === 0}
+            onClick={() => handleBulkPin(false)}
+          >
             Unpin
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={() => {
+              setSelectMode(false);
+              setSelectedPaths(new Set());
+            }}
+          >
+            Cancel
           </Button>
         </Stack>
       )}
@@ -265,11 +270,13 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
                 thumbnailUrl={item.thumbnailUrl}
                 isPinned={item.isPinned}
                 progressPercent={pct}
-                selectable={selectMode}
-                selected={selectedPaths.has(item.path)}
+                selectable={selectMode && item.type === 'folder'}
+                selected={item.type === 'folder' && selectedPaths.has(item.path)}
                 onClick={() => {
                   if (selectMode) {
-                    toggleSelect(item.path);
+                    if (item.type === 'folder') {
+                      toggleSelect(item.path);
+                    }
                     return;
                   }
                   if (item.type === 'folder') {
@@ -298,6 +305,18 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
             {menuItem.isPinned ? 'Unpin Folder' : 'Pin Folder to Home'}
           </MenuItem>
         )}
+        {menuItem?.type === 'folder' && (
+          <MenuItem
+            onClick={() => {
+              if (!menuItem) return;
+              setSelectMode(true);
+              setSelectedPaths(new Set([menuItem.path]));
+              setMenuAnchor(null);
+            }}
+          >
+            Select Folders
+          </MenuItem>
+        )}
         {menuItem?.type === 'video' && (
           <MenuItem
             onClick={() => {
@@ -307,6 +326,16 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
             }}
           >
             Play from Beginning
+          </MenuItem>
+        )}
+        {menuItem?.type === 'video' && (
+          <MenuItem
+            onClick={() => {
+              setBookmarkTarget(menuItem);
+              setMenuAnchor(null);
+            }}
+          >
+            Bookmark to...
           </MenuItem>
         )}
         <MenuItem
@@ -325,6 +354,13 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
         targetName={thumbTarget?.name ?? ''}
         onClose={() => setThumbTarget(null)}
         onSaved={() => void loadDirectory()}
+      />
+
+      <BookmarkDialog
+        open={Boolean(bookmarkTarget)}
+        videoPath={bookmarkTarget?.path ?? null}
+        videoTitle={bookmarkTarget?.name ?? ''}
+        onClose={() => setBookmarkTarget(null)}
       />
     </Stack>
   );

@@ -3,6 +3,7 @@ import path from 'node:path';
 export interface AppConfig {
   port: number;
   mediaDir: string;
+  thumbnailsDir: string;
   databaseUrl: string;
   jellyfinUrl: string;
   jellyfinApiKey: string;
@@ -22,6 +23,7 @@ function normalizeBaseDir(dir: string): string {
 export const config: AppConfig = {
   port: Number(process.env.PORT || 3001),
   mediaDir: normalizeBaseDir(process.env.MEDIA_DIR || '/media'),
+  thumbnailsDir: normalizeBaseDir(process.env.THUMBNAILS_DIR || '/data/thumbnails'),
   databaseUrl:
     process.env.DATABASE_URL ||
     'postgresql://hmm:hmm_dev_password@postgres:5432/video_stream',

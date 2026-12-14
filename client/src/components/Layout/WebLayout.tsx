@@ -22,6 +22,8 @@ import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import SettingsIcon from '@mui/icons-material/Settings';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import SyncIcon from '@mui/icons-material/Sync';
+import { apiFetch } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useViewMode, type ForcedViewMode } from '../../context/ViewModeContext';
 import { useDebugToast } from '../../context/DebugToastContext';
@@ -45,8 +47,35 @@ export const WebLayout: React.FC<WebLayoutProps> = ({
   const { enabled: debugEnabled, setEnabled: setDebugEnabled } = useDebugToast();
 
   const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
+  const [syncing, setSyncing] = useState(false);
+  const [generatingThumbs, setGeneratingThumbs] = useState(false);
   const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
+
+  const handleGenerateThumbnails = async () => {
+    if (generatingThumbs) return;
+    setGeneratingThumbs(true);
+    try {
+      await apiFetch('/video/thumbnails/generate', { method: 'POST' });
+    } catch {
+      // ignore
+    } finally {
+      setGeneratingThumbs(false);
+      setSettingsAnchor(null);
+    }
+  };
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      await apiFetch('/video/sync', { method: 'POST' });
+    } catch {
+      // error logged by DebugToast if enabled
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const toggleFullscreen = async () => {
     try {
@@ -122,6 +151,30 @@ export const WebLayout: React.FC<WebLayoutProps> = ({
             </Button>
           </Stack>
 
+          {profile?.isAdmin && (
+            <IconButton
+              size="small"
+              onClick={handleSync}
+              disabled={syncing}
+              title="Sync Jellyfin Library"
+            >
+              <SyncIcon
+                fontSize="small"
+                sx={
+                  syncing
+                    ? {
+                        animation: 'spin 1s linear infinite',
+                        '@keyframes spin': {
+                          '0%': { transform: 'rotate(0deg)' },
+                          '100%': { transform: 'rotate(360deg)' },
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </IconButton>
+          )}
+
           <IconButton size="small" onClick={toggleFullscreen} title="Toggle Fullscreen">
             {isFullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />}
           </IconButton>
@@ -174,6 +227,16 @@ export const WebLayout: React.FC<WebLayoutProps> = ({
             }
             label={<Typography variant="body2">Debug Toast</Typography>}
           />
+          <Divider sx={{ my: 0.75 }} />
+          <Button
+            fullWidth
+            variant="outlined"
+            size="small"
+            disabled={generatingThumbs}
+            onClick={handleGenerateThumbnails}
+          >
+            {generatingThumbs ? 'Starting...' : 'Generate Thumbnails'}
+          </Button>
         </Box>
       </Menu>
 

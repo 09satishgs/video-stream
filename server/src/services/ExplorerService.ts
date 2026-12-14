@@ -3,8 +3,10 @@ import path from 'node:path';
 import { pool } from '../db/index.js';
 import type { AuthenticatedProfile } from './AuthService.js';
 import { AuthService } from './AuthService.js';
+import { ThumbnailService } from './ThumbnailService.js';
 import {
   getBaseName,
+  getParentPath,
   isSupportedVideo,
   naturalSort,
   normalizeMediaPath,
@@ -41,6 +43,29 @@ export interface PinnedFolder {
   createdAt: string;
 }
 
+export interface BookmarkVideoItem {
+  videoPath: string;
+  title: string;
+  folderPath: string;
+  folderName: string;
+  thumbnailUrl: string | null;
+  createdAt: string;
+}
+
+export interface BookmarkCollection {
+  title: string;
+  items: BookmarkVideoItem[];
+}
+
+export interface RecentVideoItem {
+  path: string;
+  title: string;
+  folderPath: string;
+  folderName: string;
+  thumbnailUrl: string | null;
+  createdAt: string;
+}
+
 interface ThumbnailRow {
   target_path: string;
   thumbnail_url: string;
@@ -69,10 +94,9 @@ function shouldIgnoreEntry(name: string): boolean {
 }
 
 export class ExplorerService {
-  static async getThumbnailMap(profileId: string): Promise<Map<string, string>> {
+  static async getThumbnailMap(_profileId?: string): Promise<Map<string, string>> {
     const res = await pool.query<ThumbnailRow>(
-      'SELECT target_path, thumbnail_url FROM media_thumbnails WHERE profile_id = $1',
-      [profileId]
+      'SELECT target_path, thumbnail_url FROM media_thumbnails'
     );
     const map = new Map<string, string>();
     for (const row of res.rows) {
@@ -83,7 +107,7 @@ export class ExplorerService {
 
   static resolveThumbnailUrl(
     targetPath: string,
-    type: 'folder' | 'video',
+    _type: 'folder' | 'video',
     thumbMap: Map<string, string>
   ): string | null {
     const normalized = normalizeMediaPath(targetPath);
@@ -100,9 +124,6 @@ export class ExplorerService {
       current = parent;
     }
 
-    if (type === 'video') {
-      return `/api/stream/video/thumbnail?path=${encodeURIComponent(normalized)}`;
-    }
     return null;
   }
 
@@ -347,20 +368,146 @@ export class ExplorerService {
       err.status = 403;
       throw err;
     }
+    await ThumbnailService.saveCustomThumbnail(profile.id, normalized, thumbnailUrl);
+  }
+
+  static async deleteThumbnail(_profile: AuthenticatedProfile, targetPath: string): Promise<void> {
+    const normalized = normalizeMediaPath(targetPath);
+    await ThumbnailService.deleteThumbnail(normalized);
+  }
+
+  static async listBookmarks(profile: AuthenticatedProfile): Promise<BookmarkCollection[]> {
+    const [res, thumbMap] = await Promise.all([
+      pool.query<{ collection_title: string; video_path: string; created_at: Date }>(
+        `SELECT collection_title, video_path, created_at
+         FROM video_bookmarks
+         WHERE profile_id = $1
+         ORDER BY collection_title ASC, created_at DESC`,
+        [profile.id]
+      ),
+      ExplorerService.getThumbnailMap(),
+    ]);
+
+    const grouped = new Map<string, BookmarkVideoItem[]>();
+    for (const row of res.rows) {
+      const normalized = normalizeMediaPath(row.video_path);
+      if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) continue;
+      const folderPath = getParentPath(normalized);
+      const item: BookmarkVideoItem = {
+        videoPath: normalized,
+        title: getBaseName(normalized),
+        folderPath,
+        folderName: getBaseName(folderPath) || folderPath,
+        thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'video', thumbMap),
+        createdAt: row.created_at.toISOString(),
+      };
+      const list = grouped.get(row.collection_title) ?? [];
+      list.push(item);
+      grouped.set(row.collection_title, list);
+    }
+
+    return Array.from(grouped.entries()).map(([title, items]) => ({ title, items }));
+  }
+
+  static async addBookmark(
+    profile: AuthenticatedProfile,
+    videoPath: string,
+    collectionTitle: string
+  ): Promise<void> {
+    const normalized = normalizeMediaPath(videoPath);
+    if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
+      const err = new Error('Access denied') as Error & { status?: number };
+      err.status = 403;
+      throw err;
+    }
+    const title = collectionTitle.trim();
+    if (!title) {
+      const err = new Error('collectionTitle is required') as Error & { status?: number };
+      err.status = 400;
+      throw err;
+    }
     await pool.query(
-      `INSERT INTO media_thumbnails (profile_id, target_path, thumbnail_url, updated_at)
-       VALUES ($1, $2, $3, NOW())
-       ON CONFLICT (profile_id, target_path)
-       DO UPDATE SET thumbnail_url = EXCLUDED.thumbnail_url, updated_at = NOW()`,
-      [profile.id, normalized, thumbnailUrl.trim()]
+      `INSERT INTO video_bookmarks (profile_id, collection_title, video_path)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (profile_id, collection_title, video_path) DO NOTHING`,
+      [profile.id, title, normalized]
     );
   }
 
-  static async deleteThumbnail(profile: AuthenticatedProfile, targetPath: string): Promise<void> {
-    const normalized = normalizeMediaPath(targetPath);
+  static async removeBookmark(
+    profile: AuthenticatedProfile,
+    videoPath: string,
+    collectionTitle: string
+  ): Promise<void> {
+    const normalized = normalizeMediaPath(videoPath);
     await pool.query(
-      'DELETE FROM media_thumbnails WHERE profile_id = $1 AND target_path = $2',
-      [profile.id, normalized]
+      'DELETE FROM video_bookmarks WHERE profile_id = $1 AND collection_title = $2 AND video_path = $3',
+      [profile.id, collectionTitle.trim(), normalized]
     );
+  }
+
+  static async getRecentVideos(profile: AuthenticatedProfile): Promise<RecentVideoItem[]> {
+    const oneWeekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const candidates: Array<{ path: string; createdMs: number }> = [];
+    const seen = new Set<string>();
+    let scannedCount = 0;
+    const MAX_SCAN = 3000;
+
+    const walk = async (dirPath: string, depth: number) => {
+      if (depth > 6 || scannedCount >= MAX_SCAN) return;
+      let entries;
+      try {
+        entries = await fs.readdir(dirPath, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (scannedCount >= MAX_SCAN) break;
+        if (shouldIgnoreEntry(entry.name)) continue;
+        const fullPath = path.posix.join(dirPath, entry.name);
+        if (entry.isDirectory()) {
+          await walk(fullPath, depth + 1);
+        } else if (entry.isFile() && isSupportedVideo(entry.name)) {
+          scannedCount++;
+          if (seen.has(fullPath)) continue;
+          seen.add(fullPath);
+          try {
+            const stat = await fs.stat(fullPath);
+            const createdMs = stat.birthtimeMs > 0 ? Math.min(stat.birthtimeMs, stat.mtimeMs) : stat.mtimeMs;
+            if (createdMs >= oneWeekAgoMs) {
+              candidates.push({ path: fullPath, createdMs });
+            }
+          } catch {
+            // ignore stat error
+          }
+        }
+      }
+    };
+
+    for (const root of profile.allowedPaths) {
+      await walk(normalizeMediaPath(root), 0);
+    }
+
+    if (candidates.length === 0) return [];
+
+    // Shuffle candidates and pick up to 5
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    const picked = candidates.slice(0, 5);
+    const thumbMap = await ExplorerService.getThumbnailMap();
+
+    return picked.map((c) => {
+      const folderPath = getParentPath(c.path);
+      return {
+        path: c.path,
+        title: getBaseName(c.path),
+        folderPath,
+        folderName: getBaseName(folderPath) || folderPath,
+        thumbnailUrl: ExplorerService.resolveThumbnailUrl(c.path, 'video', thumbMap),
+        createdAt: new Date(c.createdMs).toISOString(),
+      };
+    });
   }
 }

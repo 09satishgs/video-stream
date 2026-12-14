@@ -25,6 +25,9 @@ FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
+ENV THUMBNAILS_DIR=/data/thumbnails
+
+RUN apk add --no-cache ffmpeg
 
 COPY server/package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force

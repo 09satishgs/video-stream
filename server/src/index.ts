@@ -11,10 +11,12 @@ import { explorerRouter } from './routes/explorer.js';
 import { videoRouter } from './routes/video.js';
 import { playbackRouter } from './routes/playback.js';
 import { searchRouter } from './routes/search.js';
+import { ThumbnailService } from './services/ThumbnailService.js';
 
 async function bootstrap() {
   await runMigrations();
   await seedInitialProfiles();
+  ThumbnailService.startScheduler();
 
   const app = express();
   app.set('trust proxy', true);

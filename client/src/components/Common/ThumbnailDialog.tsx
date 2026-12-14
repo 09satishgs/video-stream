@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -34,20 +34,20 @@ export const ThumbnailDialog: React.FC<ThumbnailDialogProps> = ({
   onSaved,
 }) => {
   const [customUrl, setCustomUrl] = useState('');
-  const [searchQuery, setSearchQuery] = useState(targetName);
+  const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<ImageSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSearch = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!searchQuery.trim()) return;
+  const runSearch = useCallback(async (queryToRun: string) => {
+    const q = queryToRun.trim();
+    if (!q) return;
     setSearching(true);
     setError(null);
     try {
       const res = await apiFetch<{ results: ImageSearchResult[] }>(
-        `/search-images?q=${encodeURIComponent(searchQuery.trim())}`
+        `/search-images?q=${encodeURIComponent(q)}`
       );
       setResults(res.results);
     } catch (err) {
@@ -55,6 +55,25 @@ export const ThumbnailDialog: React.FC<ThumbnailDialogProps> = ({
     } finally {
       setSearching(false);
     }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const cleaned = targetName
+      .replace(/\.(mp4|mkv|avi|mov|webm|m4v|ts|m2ts|flv|wmv|mpg|mpeg|3gp|ogv)$/i, '')
+      .trim();
+    setCustomUrl('');
+    setResults([]);
+    setError(null);
+    setSearchQuery(cleaned);
+    if (cleaned) {
+      void runSearch(cleaned);
+    }
+  }, [open, targetName, runSearch]);
+
+  const handleSearch = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    await runSearch(searchQuery);
   };
 
   const handleSave = async (urlToSave: string) => {

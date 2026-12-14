@@ -37,6 +37,29 @@ export interface PinnedFolder {
   createdAt: string;
 }
 
+export interface BookmarkVideoItem {
+  videoPath: string;
+  title: string;
+  folderPath: string;
+  folderName: string;
+  thumbnailUrl: string | null;
+  createdAt: string;
+}
+
+export interface BookmarkCollection {
+  title: string;
+  items: BookmarkVideoItem[];
+}
+
+export interface RecentVideoItem {
+  path: string;
+  title: string;
+  folderPath: string;
+  folderName: string;
+  thumbnailUrl: string | null;
+  createdAt: string;
+}
+
 export interface ContinueWatchingItem {
   path: string;
   title: string;

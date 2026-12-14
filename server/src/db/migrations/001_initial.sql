@@ -62,9 +62,22 @@ CREATE TABLE IF NOT EXISTS pinned_folders (
 
 CREATE TABLE IF NOT EXISTS media_thumbnails (
   id BIGSERIAL PRIMARY KEY,
-  profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  target_path TEXT NOT NULL,
+  profile_id TEXT REFERENCES profiles(id) ON DELETE CASCADE,
+  target_path TEXT NOT NULL UNIQUE,
   thumbnail_url TEXT NOT NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE(profile_id, target_path)
+  file_name TEXT,
+  is_custom BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS video_bookmarks (
+  id BIGSERIAL PRIMARY KEY,
+  profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  collection_title TEXT NOT NULL,
+  video_path TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(profile_id, collection_title, video_path)
+);
+
+CREATE INDEX IF NOT EXISTS idx_video_bookmarks_profile_title
+  ON video_bookmarks(profile_id, collection_title, created_at DESC);

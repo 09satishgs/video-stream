@@ -16,7 +16,9 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import PauseIcon from '@mui/icons-material/Pause';
 import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
+import SkipPreviousIcon from '@mui/icons-material/SkipPrevious';
 import SkipNextIcon from '@mui/icons-material/SkipNext';
+import ReplayIcon from '@mui/icons-material/Replay';
 import type { VideoPlayerActions, VideoPlayerState } from '../../hooks/useVideoPlayer';
 import { useTvNavigation } from '../../hooks/useTvNavigation';
 import { formatDuration } from '../../utils/format';
@@ -196,12 +198,38 @@ export const TVPlayerView: React.FC<TVPlayerViewProps> = ({
 
         <Stack direction="row" alignItems="center" spacing={2}>
           <Button
+            variant="outlined"
+            size="large"
+            startIcon={<SkipPreviousIcon />}
+            disabled={!state.prevVideo}
+            onClick={actions.playPrev}
+          >
+            Prev
+          </Button>
+          <Button
             variant="contained"
             size="large"
             startIcon={state.isPlaying ? <PauseIcon /> : <PlayArrowIcon />}
             onClick={actions.togglePlay}
           >
             {state.isPlaying ? 'Pause' : 'Play'}
+          </Button>
+          <Button
+            variant="outlined"
+            size="large"
+            startIcon={<SkipNextIcon />}
+            disabled={!state.nextVideo}
+            onClick={actions.playNext}
+          >
+            Next
+          </Button>
+          <Button
+            variant="outlined"
+            size="large"
+            startIcon={<ReplayIcon />}
+            onClick={actions.restartVideo}
+          >
+            Restart
           </Button>
           {meta && meta.audioTracks.length > 0 && (
             <Button

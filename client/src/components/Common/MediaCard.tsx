@@ -22,6 +22,7 @@ export interface MediaCardProps {
   thumbnailUrl?: string | null;
   progressPercent?: number;
   isPinned?: boolean;
+  folderBadge?: string;
   selectable?: boolean;
   selected?: boolean;
   onClick: () => void;
@@ -35,6 +36,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   thumbnailUrl,
   progressPercent,
   isPinned,
+  folderBadge,
   selectable,
   selected,
   onClick,
@@ -114,6 +116,30 @@ export const MediaCard: React.FC<MediaCardProps> = ({
               }}
             >
               <PushPinIcon sx={{ fontSize: 14, color: COLORS.white }} />
+            </Box>
+          )}
+
+          {folderBadge && (
+            <Box
+              sx={{
+                position: 'absolute',
+                top: 4,
+                right: 4,
+                backgroundColor: 'rgba(10,10,12,0.85)',
+                border: `1px solid ${COLORS.grayBorder}`,
+                borderRadius: '10px',
+                px: 0.75,
+                py: 0.1,
+                maxWidth: '65%',
+              }}
+            >
+              <Typography
+                variant="caption"
+                noWrap
+                sx={{ fontSize: '0.65rem', fontWeight: 600, color: COLORS.white, display: 'block' }}
+              >
+                {folderBadge}
+              </Typography>
             </Box>
           )}
 

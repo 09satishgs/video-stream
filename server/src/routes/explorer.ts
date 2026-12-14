@@ -94,3 +94,51 @@ explorerRouter.delete('/explorer/thumbnail', async (req, res, next) => {
     next(err);
   }
 });
+
+explorerRouter.get('/explorer/recent', async (req, res, next) => {
+  try {
+    const items = await ExplorerService.getRecentVideos(req.profile!);
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+explorerRouter.get('/explorer/bookmarks', async (req, res, next) => {
+  try {
+    const collections = await ExplorerService.listBookmarks(req.profile!);
+    res.json({ collections });
+  } catch (err) {
+    next(err);
+  }
+});
+
+explorerRouter.post('/explorer/bookmarks', async (req, res, next) => {
+  try {
+    const { videoPath, collectionTitle } = req.body ?? {};
+    if (!videoPath || !collectionTitle) {
+      res.status(400).json({ error: 'videoPath and collectionTitle are required' });
+      return;
+    }
+    await ExplorerService.addBookmark(req.profile!, videoPath, collectionTitle);
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+explorerRouter.delete('/explorer/bookmarks', async (req, res, next) => {
+  try {
+    const videoPath = typeof req.query.videoPath === 'string' ? req.query.videoPath : '';
+    const collectionTitle =
+      typeof req.query.collectionTitle === 'string' ? req.query.collectionTitle : '';
+    if (!videoPath || !collectionTitle) {
+      res.status(400).json({ error: 'videoPath and collectionTitle are required' });
+      return;
+    }
+    await ExplorerService.removeBookmark(req.profile!, videoPath, collectionTitle);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});

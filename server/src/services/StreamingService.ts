@@ -7,7 +7,7 @@ import { config } from '../config.js';
 import { pool } from '../db/index.js';
 import type { AuthenticatedProfile } from './AuthService.js';
 import { AuthService } from './AuthService.js';
-import { ExplorerService } from './ExplorerService.js';
+import { ThumbnailService } from './ThumbnailService.js';
 import {
   getBaseName,
   getParentPath,
@@ -95,6 +95,14 @@ interface JellyfinItem {
 
 const DIRECT_PLAY_CONTAINERS = new Set(['mp4', 'm4v', 'webm', 'mov']);
 const DIRECT_PLAY_VIDEO_CODECS = new Set(['h264', 'avc', 'avc1', 'vp8', 'vp9', 'av1']);
+
+function isEnglishSubtitle(s: JellyfinMediaStream): boolean {
+  const lang = (s.Language || '').trim().toLowerCase();
+  const title = (s.DisplayTitle || s.Title || '').trim().toLowerCase();
+  if (/^en\b|^eng\b|english|-eng$/i.test(lang)) return true;
+  if (/\benglish\b|\beng\b|-eng\b/i.test(title)) return true;
+  return false;
+}
 
 export class StreamingService {
   private static jellyfinHeaders(): Record<string, string> {
@@ -222,10 +230,10 @@ export class StreamingService {
       }));
 
     const subtitleTracks: SubtitleTrackInfo[] = streams
-      .filter((s) => s.Type === 'Subtitle' && s.Index !== undefined)
+      .filter((s) => s.Type === 'Subtitle' && s.Index !== undefined && isEnglishSubtitle(s))
       .map((s) => ({
         index: s.Index!,
-        language: s.Language || 'und',
+        language: s.Language || 'eng',
         title: s.DisplayTitle || s.Title || `Subtitle ${s.Index}`,
         codec: (s.Codec || 'unknown').toLowerCase(),
         isExternal: Boolean(s.IsExternal),
@@ -355,7 +363,14 @@ export class StreamingService {
       PlaySessionId: playSessionId,
       VideoCodec: 'h264',
       AudioCodec: 'aac,mp3',
-      TranscodingMaxAudioChannels: '2',
+      VideoBitrate: '20000000',
+      MaxStreamingBitrate: '20000000',
+      AudioBitrate: '320000',
+      MaxWidth: '1920',
+      MaxHeight: '1080',
+      TranscodingMaxAudioChannels: '6',
+      AllowVideoStreamCopy: 'true',
+      AllowAudioStreamCopy: 'true',
       SegmentContainer: 'mp4',
       MinSegments: '1',
       BreakOnNonKeyFrames: 'true',
@@ -498,37 +513,19 @@ export class StreamingService {
       return;
     }
 
-    const normalized = normalizeMediaPath(rawPath);
-    const thumbMap = await ExplorerService.getThumbnailMap(profile.id);
-    const customUrl = thumbMap.get(normalized);
-    if (customUrl) {
-      res.redirect(customUrl);
-      return;
-    }
-
-    try {
-      const item = await StreamingService.resolveItemIdByPath(normalized);
-      const imgRes = await fetch(
-        `${config.jellyfinUrl}/Items/${item.Id}/Images/Primary?maxWidth=640&quality=85`,
-        { headers: StreamingService.jellyfinHeaders() }
-      );
-      if (!imgRes.ok || !imgRes.body) {
-        res.status(404).end();
-        return;
-      }
-      const ct = imgRes.headers.get('content-type') || 'image/jpeg';
-      res.setHeader('Content-Type', ct);
-      res.setHeader('Cache-Control', 'public, max-age=3600');
-      Readable.fromWeb(imgRes.body as never).pipe(res);
-    } catch {
+    const served = await ThumbnailService.serveThumbnailFile(rawPath, res);
+    if (!served) {
       res.status(404).end();
     }
   }
 
-  static async getNextVideo(
+  static async getAdjacentVideos(
     profile: AuthenticatedProfile,
     videoPath: string
-  ): Promise<{ path: string; name: string } | null> {
+  ): Promise<{
+    next: { path: string; name: string } | null;
+    prev: { path: string; name: string } | null;
+  }> {
     const normalized = normalizeMediaPath(videoPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
       const err = new Error('Access denied') as Error & { status?: number };
@@ -545,14 +542,30 @@ export class StreamingService {
 
     const currentName = getBaseName(normalized);
     const idx = videos.indexOf(currentName);
-    if (idx === -1 || idx + 1 >= videos.length) {
-      return null;
+    if (idx === -1) {
+      return { next: null, prev: null };
     }
 
-    const nextName = videos[idx + 1];
+    const prevName = idx > 0 ? videos[idx - 1] : null;
+    const nextName = idx + 1 < videos.length ? videos[idx + 1] : null;
+
     return {
-      name: nextName,
-      path: path.posix.join(parentDir, nextName),
+      prev: prevName ? { name: prevName, path: path.posix.join(parentDir, prevName) } : null,
+      next: nextName ? { name: nextName, path: path.posix.join(parentDir, nextName) } : null,
     };
+  }
+
+  static async refreshLibrary(): Promise<void> {
+    const res = await fetch(`${config.jellyfinUrl}/Library/Refresh`, {
+      method: 'POST',
+      headers: StreamingService.jellyfinHeaders(),
+    });
+    if (!res.ok) {
+      const err = new Error(`Jellyfin library refresh failed (${res.status})`) as Error & {
+        status?: number;
+      };
+      err.status = 502;
+      throw err;
+    }
   }
 }

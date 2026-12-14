@@ -4,6 +4,7 @@ import {
   BottomNavigation,
   BottomNavigationAction,
   Box,
+  Button,
   Divider,
   FormControlLabel,
   IconButton,
@@ -21,6 +22,8 @@ import FolderIcon from '@mui/icons-material/Folder';
 import HistoryIcon from '@mui/icons-material/History';
 import SettingsIcon from '@mui/icons-material/Settings';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import SyncIcon from '@mui/icons-material/Sync';
+import { apiFetch } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useViewMode, type ForcedViewMode } from '../../context/ViewModeContext';
 import { useDebugToast } from '../../context/DebugToastContext';
@@ -43,6 +46,33 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   const { enabled: debugEnabled, setEnabled: setDebugEnabled } = useDebugToast();
 
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [generatingThumbs, setGeneratingThumbs] = useState(false);
+
+  const handleGenerateThumbnails = async () => {
+    if (generatingThumbs) return;
+    setGeneratingThumbs(true);
+    try {
+      await apiFetch('/video/thumbnails/generate', { method: 'POST' });
+    } catch {
+      // ignore
+    } finally {
+      setGeneratingThumbs(false);
+      setMenuAnchor(null);
+    }
+  };
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      await apiFetch('/video/sync', { method: 'POST' });
+    } catch {
+      // ignore
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   return (
     <Box sx={{ minHeight: '100vh', backgroundColor: COLORS.bgBlack, pb: 7 }}>
@@ -54,6 +84,29 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
           <Typography variant="caption" sx={{ color: COLORS.grayMuted, mr: 0.5 }}>
             {profile?.name}
           </Typography>
+          {profile?.isAdmin && (
+            <IconButton
+              size="small"
+              onClick={handleSync}
+              disabled={syncing}
+              title="Sync Jellyfin Library"
+            >
+              <SyncIcon
+                fontSize="small"
+                sx={
+                  syncing
+                    ? {
+                        animation: 'spin 1s linear infinite',
+                        '@keyframes spin': {
+                          '0%': { transform: 'rotate(0deg)' },
+                          '100%': { transform: 'rotate(360deg)' },
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </IconButton>
+          )}
           <IconButton size="small" onClick={(e) => setMenuAnchor(e.currentTarget)}>
             <SettingsIcon fontSize="small" />
           </IconButton>
@@ -89,6 +142,16 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
             }
             label={<Typography variant="body2">Debug Toast</Typography>}
           />
+          <Divider sx={{ my: 0.75 }} />
+          <Button
+            fullWidth
+            variant="outlined"
+            size="small"
+            disabled={generatingThumbs}
+            onClick={handleGenerateThumbnails}
+          >
+            {generatingThumbs ? 'Starting...' : 'Generate Thumbnails'}
+          </Button>
         </Box>
         <Divider />
         <MenuItem

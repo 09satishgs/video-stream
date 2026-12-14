@@ -20,7 +20,9 @@ import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import SkipPreviousIcon from '@mui/icons-material/SkipPrevious';
 import SkipNextIcon from '@mui/icons-material/SkipNext';
+import ReplayIcon from '@mui/icons-material/Replay';
 import type { VideoPlayerActions, VideoPlayerState } from '../../hooks/useVideoPlayer';
 import { formatDuration } from '../../utils/format';
 import { COLORS } from '../../theme';
@@ -111,18 +113,45 @@ export const MobilePlayerView: React.FC<MobilePlayerViewProps> = ({
             </Typography>
           </Box>
 
-          <IconButton
-            onClick={actions.togglePlay}
-            sx={{
-              position: 'absolute',
-              zIndex: 3,
-              backgroundColor: 'rgba(0,0,0,0.6)',
-              color: COLORS.white,
-              p: 2,
-            }}
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={2}
+            sx={{ position: 'absolute', zIndex: 3 }}
           >
-            {state.isPlaying ? <PauseIcon fontSize="large" /> : <PlayArrowIcon fontSize="large" />}
-          </IconButton>
+            <IconButton
+              onClick={actions.playPrev}
+              disabled={!state.prevVideo}
+              sx={{
+                backgroundColor: 'rgba(0,0,0,0.6)',
+                color: COLORS.white,
+                '&.Mui-disabled': { color: COLORS.grayBorder, backgroundColor: 'rgba(0,0,0,0.35)' },
+              }}
+            >
+              <SkipPreviousIcon fontSize="medium" />
+            </IconButton>
+            <IconButton
+              onClick={actions.togglePlay}
+              sx={{
+                backgroundColor: 'rgba(0,0,0,0.6)',
+                color: COLORS.white,
+                p: 2,
+              }}
+            >
+              {state.isPlaying ? <PauseIcon fontSize="large" /> : <PlayArrowIcon fontSize="large" />}
+            </IconButton>
+            <IconButton
+              onClick={actions.playNext}
+              disabled={!state.nextVideo}
+              sx={{
+                backgroundColor: 'rgba(0,0,0,0.6)',
+                color: COLORS.white,
+                '&.Mui-disabled': { color: COLORS.grayBorder, backgroundColor: 'rgba(0,0,0,0.35)' },
+              }}
+            >
+              <SkipNextIcon fontSize="medium" />
+            </IconButton>
+          </Stack>
 
           <Box
             sx={{
@@ -147,6 +176,9 @@ export const MobilePlayerView: React.FC<MobilePlayerViewProps> = ({
               <Typography variant="caption" sx={{ color: COLORS.grayMuted, flex: 1 }}>
                 {formatDuration(state.currentTime)} / {formatDuration(state.duration)}
               </Typography>
+              <IconButton size="small" onClick={actions.restartVideo} sx={{ color: COLORS.white }} title="Restart">
+                <ReplayIcon fontSize="small" />
+              </IconButton>
               {meta && meta.audioTracks.length > 0 && (
                 <IconButton size="small" onClick={() => setSheet('audio')} sx={{ color: COLORS.white }}>
                   <AudiotrackIcon fontSize="small" />

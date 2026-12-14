@@ -25,6 +25,7 @@ export interface VideoPlayerState {
   activeSubtitleTrack: number | null;
   streamMode: 'direct' | 'hls';
   streamModePref: StreamModePref;
+  prevVideo: NextVideoInfo | null;
   nextVideo: NextVideoInfo | null;
   autoNextCountdown: number | null;
 }
@@ -33,12 +34,14 @@ export interface VideoPlayerActions {
   togglePlay: () => void;
   seekTo: (seconds: number) => void;
   seekBy: (deltaSeconds: number) => void;
+  restartVideo: () => void;
   setVolume: (vol: number) => void;
   toggleMute: () => void;
   toggleFullscreen: () => void;
   setAudioTrack: (index: number | null) => void;
   setSubtitleTrack: (index: number | null) => void;
   setStreamModePref: (mode: StreamModePref) => void;
+  playPrev: () => void;
   playNext: () => void;
   cancelAutoNext: () => void;
   closePlayer: () => void;
@@ -71,6 +74,7 @@ export function useVideoPlayer(
     activeSubtitleTrack: null,
     streamMode: 'direct',
     streamModePref: 'auto',
+    prevVideo: null,
     nextVideo: null,
     autoNextCountdown: null,
   });
@@ -144,6 +148,7 @@ export function useVideoPlayer(
           const hls = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
+            capLevelToPlayerSize: false,
             autoStartLoad: false,
             startPosition: targetStart > 0 ? targetStart : -1,
           });
@@ -207,11 +212,11 @@ export function useVideoPlayer(
       }));
 
       try {
-        const [meta, nextRes] = await Promise.all([
+        const [meta, adjRes] = await Promise.all([
           apiFetch<VideoMetadata>(`/video/metadata?path=${encodeURIComponent(videoPath)}`),
-          apiFetch<{ next: NextVideoInfo | null }>(
+          apiFetch<{ prev: NextVideoInfo | null; next: NextVideoInfo | null }>(
             `/video/next?path=${encodeURIComponent(videoPath)}`
-          ).catch(() => ({ next: null })),
+          ).catch(() => ({ prev: null, next: null })),
         ]);
         if (cancelled) return;
 
@@ -223,12 +228,33 @@ export function useVideoPlayer(
             ? saved.positionSeconds
             : 0;
 
-        const defaultAudio =
+        let defaultAudio: number | null =
           saved?.audioTrackIndex ??
           meta.audioTracks.find((t) => t.isDefault)?.index ??
           meta.audioTracks[0]?.index ??
           null;
-        const defaultSub = saved?.subtitleTrackIndex ?? null;
+        let defaultSub: number | null = saved?.subtitleTrackIndex ?? null;
+
+        // For a new video (no saved progress), ask backend TrackPreferenceService for top-ranked tracks
+        if (!saved) {
+          try {
+            const resolved = await apiFetch<{
+              audioTrackIndex: number | null;
+              subtitleTrackIndex: number | null;
+            }>('/video/resolve-tracks', {
+              method: 'POST',
+              body: JSON.stringify({
+                audioTracks: meta.audioTracks,
+                subtitleTracks: meta.subtitleTracks,
+              }),
+            });
+            if (cancelled) return;
+            defaultAudio = resolved.audioTrackIndex;
+            defaultSub = resolved.subtitleTrackIndex;
+          } catch {
+            // fallback to defaults above
+          }
+        }
 
         setState((prev) => ({
           ...prev,
@@ -236,7 +262,8 @@ export function useVideoPlayer(
           duration: meta.durationSeconds || saved?.durationSeconds || 0,
           activeAudioTrack: defaultAudio,
           activeSubtitleTrack: defaultSub,
-          nextVideo: nextRes.next,
+          prevVideo: adjRes.prev,
+          nextVideo: adjRes.next,
         }));
 
         await loadStream(meta, startAt, defaultAudio, defaultSub, 'auto');
@@ -384,6 +411,11 @@ export function useVideoPlayer(
     [seekTo]
   );
 
+  const restartVideo = useCallback(() => {
+    seekTo(0);
+    videoRef.current?.play().catch(() => {});
+  }, [seekTo]);
+
   const setVolume = useCallback((vol: number) => {
     const v = videoRef.current;
     if (!v) return;
@@ -412,6 +444,15 @@ export function useVideoPlayer(
     (index: number | null) => {
       const s = latestStateRef.current;
       setState((prev) => ({ ...prev, activeAudioTrack: index }));
+      if (index !== null && s.metadata) {
+        const track = s.metadata.audioTracks.find((t) => t.index === index);
+        if (track) {
+          void apiFetch('/video/track-preference', {
+            method: 'POST',
+            body: JSON.stringify({ trackType: 'audio', title: track.title }),
+          }).catch(() => {});
+        }
+      }
       if (s.metadata) {
         void loadStream(
           s.metadata,
@@ -429,6 +470,15 @@ export function useVideoPlayer(
     (index: number | null) => {
       const s = latestStateRef.current;
       setState((prev) => ({ ...prev, activeSubtitleTrack: index }));
+      if (index !== null && s.metadata) {
+        const track = s.metadata.subtitleTracks.find((t) => t.index === index);
+        if (track) {
+          void apiFetch('/video/track-preference', {
+            method: 'POST',
+            body: JSON.stringify({ trackType: 'subtitle', title: track.title }),
+          }).catch(() => {});
+        }
+      }
       if (s.metadata) {
         void loadStream(
           s.metadata,
@@ -459,12 +509,21 @@ export function useVideoPlayer(
     [loadStream]
   );
 
+  const playPrev = useCallback(() => {
+    const prev = latestStateRef.current.prevVideo;
+    if (prev && onNavigate) {
+      void syncProgress();
+      onNavigate(`#/play?path=${encodeURIComponent(prev.path)}&start=0`);
+    }
+  }, [onNavigate, syncProgress]);
+
   const playNext = useCallback(() => {
     const next = latestStateRef.current.nextVideo;
     if (next && onNavigate) {
+      void syncProgress();
       onNavigate(`#/play?path=${encodeURIComponent(next.path)}&start=0`);
     }
-  }, [onNavigate]);
+  }, [onNavigate, syncProgress]);
 
   const cancelAutoNext = useCallback(() => {
     setState((prev) => ({ ...prev, autoNextCountdown: null }));
@@ -487,12 +546,14 @@ export function useVideoPlayer(
       togglePlay,
       seekTo,
       seekBy,
+      restartVideo,
       setVolume,
       toggleMute,
       toggleFullscreen,
       setAudioTrack,
       setSubtitleTrack,
       setStreamModePref,
+      playPrev,
       playNext,
       cancelAutoNext,
       closePlayer,
