@@ -51,6 +51,123 @@ export const History: React.FC<HistoryProps> = ({ onNavigate }) => {
     void loadHistory();
   };
 
+  const renderHistoryBody = () => {
+    if (loading) {
+      return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+          <CircularProgress size={28} />
+        </Box>
+      );
+    }
+    if (items.length === 0) {
+      return (
+        <Typography variant="body2" sx={{ color: COLORS.grayMuted, py: 4, textAlign: 'center' }}>
+          No watch history yet.
+        </Typography>
+      );
+    }
+    return (
+      <Stack spacing={0.75}>
+        {items.map((item) => {
+          const pct =
+            item.durationSeconds > 0
+              ? (item.positionSeconds / item.durationSeconds) * 100
+              : 0;
+          return (
+            <Paper
+              key={item.path}
+              sx={{
+                p: 1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.25,
+                backgroundColor: COLORS.slateSurface,
+                border: `1px solid ${COLORS.grayBorder}`,
+              }}
+            >
+              <Box
+                onClick={() => onNavigate(`#/play?path=${encodeURIComponent(item.path)}`)}
+                sx={{
+                  width: 112,
+                  aspectRatio: '16 / 9',
+                  backgroundColor: COLORS.slateDark,
+                  borderRadius: 0.75,
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                  position: 'relative',
+                }}
+              >
+                {item.thumbnailUrl && (
+                  <Box
+                    component="img"
+                    src={withAuthToken(item.thumbnailUrl)}
+                    alt={item.title}
+                    sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                )}
+                {pct > 0 && (
+                  <LinearProgress
+                    variant="determinate"
+                    value={Math.min(100, pct)}
+                    sx={{
+                      position: 'absolute',
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: 3,
+                      backgroundColor: 'rgba(255,255,255,0.2)',
+                      '& .MuiLinearProgress-bar': { backgroundColor: COLORS.white },
+                    }}
+                  />
+                )}
+              </Box>
+
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                  {item.title}
+                </Typography>
+                <Typography variant="caption" sx={{ color: COLORS.grayMuted, display: 'block' }}>
+                  Watched {formatRelativeTime(item.watchedAt)}
+                  {item.durationSeconds > 0
+                    ? ` • ${formatDuration(item.positionSeconds)} / ${formatDuration(item.durationSeconds)}`
+                    : ''}
+                </Typography>
+              </Box>
+
+              <Stack direction="row" spacing={0.5}>
+                <Button
+                  variant="contained"
+                  startIcon={<PlayArrowIcon fontSize="small" />}
+                  onClick={() => onNavigate(`#/play?path=${encodeURIComponent(item.path)}`)}
+                >
+                  Resume
+                </Button>
+                <IconButton
+                  size="small"
+                  title="Open Folder"
+                  onClick={() =>
+                    onNavigate(`#/explorer?path=${encodeURIComponent(item.folderPath)}`)
+                  }
+                >
+                  <FolderOpenIcon fontSize="small" />
+                </IconButton>
+                <IconButton
+                  size="small"
+                  color="error"
+                  title="Remove Entry"
+                  onClick={() => handleDeleteOne(item.path)}
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            </Paper>
+          );
+        })}
+      </Stack>
+    );
+  };
+
   return (
     <Stack spacing={1.25}>
       <Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -69,114 +186,7 @@ export const History: React.FC<HistoryProps> = ({ onNavigate }) => {
         )}
       </Stack>
 
-      {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-          <CircularProgress size={28} />
-        </Box>
-      ) : items.length === 0 ? (
-        <Typography variant="body2" sx={{ color: COLORS.grayMuted, py: 4, textAlign: 'center' }}>
-          No watch history yet.
-        </Typography>
-      ) : (
-        <Stack spacing={0.75}>
-          {items.map((item) => {
-            const pct =
-              item.durationSeconds > 0
-                ? (item.positionSeconds / item.durationSeconds) * 100
-                : 0;
-            return (
-              <Paper
-                key={item.path}
-                sx={{
-                  p: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.25,
-                  backgroundColor: COLORS.slateSurface,
-                  border: `1px solid ${COLORS.grayBorder}`,
-                }}
-              >
-                <Box
-                  onClick={() => onNavigate(`#/play?path=${encodeURIComponent(item.path)}`)}
-                  sx={{
-                    width: 112,
-                    aspectRatio: '16 / 9',
-                    backgroundColor: COLORS.slateDark,
-                    borderRadius: 0.75,
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    cursor: 'pointer',
-                    position: 'relative',
-                  }}
-                >
-                  {item.thumbnailUrl && (
-                    <Box
-                      component="img"
-                      src={withAuthToken(item.thumbnailUrl)}
-                      alt={item.title}
-                      sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  )}
-                  {pct > 0 && (
-                    <LinearProgress
-                      variant="determinate"
-                      value={Math.min(100, pct)}
-                      sx={{
-                        position: 'absolute',
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        height: 3,
-                        backgroundColor: 'rgba(255,255,255,0.2)',
-                        '& .MuiLinearProgress-bar': { backgroundColor: COLORS.white },
-                      }}
-                    />
-                  )}
-                </Box>
-
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-                    {item.title}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: COLORS.grayMuted, display: 'block' }}>
-                    Watched {formatRelativeTime(item.watchedAt)}
-                    {item.durationSeconds > 0
-                      ? ` • ${formatDuration(item.positionSeconds)} / ${formatDuration(item.durationSeconds)}`
-                      : ''}
-                  </Typography>
-                </Box>
-
-                <Stack direction="row" spacing={0.5}>
-                  <Button
-                    variant="contained"
-                    startIcon={<PlayArrowIcon fontSize="small" />}
-                    onClick={() => onNavigate(`#/play?path=${encodeURIComponent(item.path)}`)}
-                  >
-                    Resume
-                  </Button>
-                  <IconButton
-                    size="small"
-                    title="Open Folder"
-                    onClick={() =>
-                      onNavigate(`#/explorer?path=${encodeURIComponent(item.folderPath)}`)
-                    }
-                  >
-                    <FolderOpenIcon fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    title="Remove Entry"
-                    onClick={() => handleDeleteOne(item.path)}
-                  >
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </Stack>
-              </Paper>
-            );
-          })}
-        </Stack>
-      )}
+      {renderHistoryBody()}
     </Stack>
   );
 };

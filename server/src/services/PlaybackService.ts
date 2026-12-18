@@ -4,6 +4,7 @@ import type { AuthenticatedProfile } from './AuthService.js';
 import { AuthService } from './AuthService.js';
 import { ExplorerService } from './ExplorerService.js';
 import { getBaseName, getParentPath, normalizeMediaPath } from '../utils/pathUtils.js';
+import { ERROR_MESSAGES, MEDIA_ITEM_TYPE } from '../constants.js';
 
 export interface SaveProgressInput {
   path: string;
@@ -58,7 +59,7 @@ export class PlaybackService {
   ): Promise<void> {
     const normalized = normalizeMediaPath(input.path);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -138,7 +139,7 @@ export class PlaybackService {
         durationSeconds: row.duration_seconds,
         audioTrackIndex: row.audio_track_index,
         subtitleTrackIndex: row.subtitle_track_index,
-        thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'video', thumbMap),
+        thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, MEDIA_ITEM_TYPE.VIDEO, thumbMap),
         updatedAt: row.updated_at.toISOString(),
       });
     }
@@ -173,7 +174,7 @@ export class PlaybackService {
           watchedAt: row.watched_at.toISOString(),
           positionSeconds: row.position_seconds ?? 0,
           durationSeconds: row.duration_seconds ?? 0,
-          thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'video', thumbMap),
+          thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, MEDIA_ITEM_TYPE.VIDEO, thumbMap),
         };
       });
   }

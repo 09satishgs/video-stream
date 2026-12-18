@@ -6,19 +6,25 @@ import { promisify } from 'node:util';
 import type { Response } from 'express';
 import { config } from '../config.js';
 import { pool } from '../db/index.js';
-import { isSupportedVideo, normalizeMediaPath } from '../utils/pathUtils.js';
+import { isSupportedVideo, normalizeMediaPath, shouldIgnoreEntry } from '../utils/pathUtils.js';
+import { THUMBNAIL_API_PATH } from '../constants.js';
 
 const execFileAsync = promisify(execFile);
 
 const MAX_CUSTOM_IMAGE_BYTES = 10 * 1024 * 1024;
 const SCHEDULER_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const IGNORED_NAMES = new Set([
-  '.DS_Store',
-  'Thumbs.db',
-  '@eaDir',
-  '$RECYCLE.BIN',
-  'System Volume Information',
-]);
+
+const CONTENT_TYPE_TO_EXT: Array<[string, string]> = [
+  ['png', 'png'],
+  ['webp', 'webp'],
+  ['gif', 'gif'],
+];
+
+const EXT_TO_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
 
 export interface ThumbnailJobStatus {
   isRunning: boolean;
@@ -114,11 +120,7 @@ export class ThumbnailService {
         return;
       }
       for (const entry of entries) {
-        if (
-          entry.name.startsWith('.') ||
-          entry.name.startsWith('._') ||
-          IGNORED_NAMES.has(entry.name)
-        ) {
+        if (shouldIgnoreEntry(entry.name)) {
           continue;
         }
         const fullPath = path.posix.join(dirPath, entry.name);
@@ -166,7 +168,7 @@ export class ThumbnailService {
 
         try {
           await ThumbnailService.captureSnapshot(videoPath, outputPath);
-          const thumbUrl = `/api/stream/video/thumbnail?path=${encodeURIComponent(
+          const thumbUrl = `${THUMBNAIL_API_PATH}?path=${encodeURIComponent(
             videoPath
           )}&v=${encodeURIComponent(hashName)}`;
 
@@ -228,10 +230,7 @@ export class ThumbnailService {
       throw new Error('Downloaded image is empty or exceeds 10MB limit');
     }
 
-    let ext = 'jpg';
-    if (contentType.includes('png')) ext = 'png';
-    else if (contentType.includes('webp')) ext = 'webp';
-    else if (contentType.includes('gif')) ext = 'gif';
+    const ext = CONTENT_TYPE_TO_EXT.find(([token]) => contentType.includes(token))?.[1] ?? 'jpg';
 
     const newFileName = `${crypto.randomBytes(16).toString('hex')}.${ext}`;
     const destPath = path.join(config.thumbnailsDir, newFileName);
@@ -244,7 +243,7 @@ export class ThumbnailService {
     );
     const oldFileName = prevRes.rows[0]?.file_name;
 
-    const thumbUrl = `/api/stream/video/thumbnail?path=${encodeURIComponent(
+    const thumbUrl = `${THUMBNAIL_API_PATH}?path=${encodeURIComponent(
       normalized
     )}&v=${encodeURIComponent(newFileName)}`;
 
@@ -299,10 +298,7 @@ export class ThumbnailService {
     try {
       const data = await fs.readFile(fullPath);
       const ext = path.extname(safeName).toLowerCase();
-      let mime = 'image/jpeg';
-      if (ext === '.png') mime = 'image/png';
-      else if (ext === '.webp') mime = 'image/webp';
-      else if (ext === '.gif') mime = 'image/gif';
+      const mime = EXT_TO_MIME[ext] ?? 'image/jpeg';
 
       res.setHeader('Content-Type', mime);
       res.setHeader('Cache-Control', 'public, max-age=3600');

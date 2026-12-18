@@ -35,6 +35,12 @@ interface ProfileRow {
   allowed_paths: string[];
 }
 
+function normalizeAllowedPaths(rawPaths: unknown): string[] {
+  return Array.isArray(rawPaths)
+    ? rawPaths.map((p) => normalizeMediaPath(String(p)))
+    : [config.mediaDir];
+}
+
 export class AuthService {
   static hashToken(rawToken: string): string {
     return crypto
@@ -86,9 +92,7 @@ export class AuthService {
       [sessionId, row.id, tokenHash, deviceLabel || null, expiresAt]
     );
 
-    const allowedPaths = Array.isArray(row.allowed_paths)
-      ? row.allowed_paths.map((p) => normalizeMediaPath(p))
-      : [config.mediaDir];
+    const allowedPaths = normalizeAllowedPaths(row.allowed_paths);
 
     return {
       token: rawToken,
@@ -120,9 +124,7 @@ export class AuthService {
       return null;
     }
 
-    const allowedPaths = Array.isArray(row.allowed_paths)
-      ? row.allowed_paths.map((p) => normalizeMediaPath(p))
-      : [config.mediaDir];
+    const allowedPaths = normalizeAllowedPaths(row.allowed_paths);
 
     return {
       id: row.id,

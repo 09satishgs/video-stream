@@ -10,7 +10,9 @@ import {
   isSupportedVideo,
   naturalSort,
   normalizeMediaPath,
+  shouldIgnoreEntry,
 } from '../utils/pathUtils.js';
+import { ERROR_MESSAGES, MEDIA_ITEM_TYPE, type MediaItemType } from '../constants.js';
 
 export interface ExplorerItem {
   name: string;
@@ -87,12 +89,6 @@ interface PinRow {
   created_at: Date;
 }
 
-const IGNORED_NAMES = new Set(['.DS_Store', 'Thumbs.db', '@eaDir', '$RECYCLE.BIN', 'System Volume Information']);
-
-function shouldIgnoreEntry(name: string): boolean {
-  return name.startsWith('.') || name.startsWith('._') || IGNORED_NAMES.has(name);
-}
-
 export class ExplorerService {
   static async getThumbnailMap(_profileId?: string): Promise<Map<string, string>> {
     const res = await pool.query<ThumbnailRow>(
@@ -107,7 +103,7 @@ export class ExplorerService {
 
   static resolveThumbnailUrl(
     targetPath: string,
-    _type: 'folder' | 'video',
+    _type: MediaItemType,
     thumbMap: Map<string, string>
   ): string | null {
     const normalized = normalizeMediaPath(targetPath);
@@ -151,9 +147,9 @@ export class ExplorerService {
             items.push({
               name: getBaseName(normalized) || normalized,
               path: normalized,
-              type: 'folder',
+              type: MEDIA_ITEM_TYPE.FOLDER,
               isPinned: pinnedSet.has(normalized),
-              thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'folder', thumbMap),
+              thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, MEDIA_ITEM_TYPE.FOLDER, thumbMap),
             });
           }
         } catch {
@@ -165,7 +161,7 @@ export class ExplorerService {
 
     const normalized = normalizeMediaPath(requestedPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied to requested path') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -183,9 +179,9 @@ export class ExplorerService {
         folders.push({
           name: entry.name,
           path: fullPath,
-          type: 'folder',
+          type: MEDIA_ITEM_TYPE.FOLDER,
           isPinned: pinnedSet.has(fullPath),
-          thumbnailUrl: ExplorerService.resolveThumbnailUrl(fullPath, 'folder', thumbMap),
+          thumbnailUrl: ExplorerService.resolveThumbnailUrl(fullPath, MEDIA_ITEM_TYPE.FOLDER, thumbMap),
         });
       } else if (entry.isFile() && isSupportedVideo(entry.name)) {
         let sizeBytes: number | undefined;
@@ -201,10 +197,10 @@ export class ExplorerService {
         videos.push({
           name: entry.name,
           path: fullPath,
-          type: 'video',
+          type: MEDIA_ITEM_TYPE.VIDEO,
           sizeBytes,
           modifiedAt,
-          thumbnailUrl: ExplorerService.resolveThumbnailUrl(fullPath, 'video', thumbMap),
+          thumbnailUrl: ExplorerService.resolveThumbnailUrl(fullPath, MEDIA_ITEM_TYPE.VIDEO, thumbMap),
           progress: null,
         });
       }
@@ -288,7 +284,7 @@ export class ExplorerService {
 
     const normalized = normalizeMediaPath(requestedPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -313,7 +309,7 @@ export class ExplorerService {
           id: Number(row.id),
           folderPath: normalized,
           displayName: row.display_name || getBaseName(normalized) || normalized,
-          thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'folder', thumbMap),
+          thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, MEDIA_ITEM_TYPE.FOLDER, thumbMap),
           createdAt: row.created_at.toISOString(),
         };
       });
@@ -326,7 +322,7 @@ export class ExplorerService {
   ): Promise<PinnedFolder> {
     const normalized = normalizeMediaPath(folderPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -344,7 +340,7 @@ export class ExplorerService {
       id: Number(row.id),
       folderPath: normalized,
       displayName: row.display_name || getBaseName(normalized) || normalized,
-      thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'folder', thumbMap),
+      thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, MEDIA_ITEM_TYPE.FOLDER, thumbMap),
       createdAt: row.created_at.toISOString(),
     };
   }
@@ -364,7 +360,7 @@ export class ExplorerService {
   ): Promise<void> {
     const normalized = normalizeMediaPath(targetPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -398,7 +394,7 @@ export class ExplorerService {
         title: getBaseName(normalized),
         folderPath,
         folderName: getBaseName(folderPath) || folderPath,
-        thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, 'video', thumbMap),
+        thumbnailUrl: ExplorerService.resolveThumbnailUrl(normalized, MEDIA_ITEM_TYPE.VIDEO, thumbMap),
         createdAt: row.created_at.toISOString(),
       };
       const list = grouped.get(row.collection_title) ?? [];
@@ -416,7 +412,7 @@ export class ExplorerService {
   ): Promise<void> {
     const normalized = normalizeMediaPath(videoPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -505,7 +501,7 @@ export class ExplorerService {
         title: getBaseName(c.path),
         folderPath,
         folderName: getBaseName(folderPath) || folderPath,
-        thumbnailUrl: ExplorerService.resolveThumbnailUrl(c.path, 'video', thumbMap),
+        thumbnailUrl: ExplorerService.resolveThumbnailUrl(c.path, MEDIA_ITEM_TYPE.VIDEO, thumbMap),
         createdAt: new Date(c.createdMs).toISOString(),
       };
     });

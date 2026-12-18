@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { apiFetch } from '../../api/client';
+import { getErrorMessage } from '../../constants';
 import type { ImageSearchResult } from '../../types/api';
 import { COLORS } from '../../theme';
 
@@ -51,7 +52,7 @@ export const ThumbnailDialog: React.FC<ThumbnailDialogProps> = ({
       );
       setResults(res.results);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Image search failed');
+      setError(getErrorMessage(err, 'Image search failed'));
     } finally {
       setSearching(false);
     }
@@ -88,7 +89,7 @@ export const ThumbnailDialog: React.FC<ThumbnailDialogProps> = ({
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save thumbnail');
+      setError(getErrorMessage(err, 'Failed to save thumbnail'));
     } finally {
       setSaving(false);
     }
@@ -105,7 +106,7 @@ export const ThumbnailDialog: React.FC<ThumbnailDialogProps> = ({
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reset thumbnail');
+      setError(getErrorMessage(err, 'Failed to reset thumbnail'));
     } finally {
       setSaving(false);
     }

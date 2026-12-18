@@ -106,6 +106,45 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
     );
   }
 
+  const renderHeroActions = () => {
+    if (hero) {
+      return (
+        <>
+          <Button
+            variant="contained"
+            startIcon={<PlayArrowIcon />}
+            onClick={() => onNavigate(`#/play?path=${encodeURIComponent(hero.path)}`)}
+          >
+            Resume ({formatDuration(hero.positionSeconds)})
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<FolderOpenIcon />}
+            onClick={() =>
+              onNavigate(`#/explorer?path=${encodeURIComponent(hero.folderPath)}`)
+            }
+          >
+            Folder
+          </Button>
+        </>
+      );
+    }
+    if (heroPin) {
+      return (
+        <Button
+          variant="contained"
+          startIcon={<FolderOpenIcon />}
+          onClick={() =>
+            onNavigate(`#/explorer?path=${encodeURIComponent(heroPin.folderPath)}`)
+          }
+        >
+          Open Folder
+        </Button>
+      );
+    }
+    return null;
+  };
+
   return (
     <Stack spacing={2}>
       {(hero || heroPin) && (
@@ -152,36 +191,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
               {hero ? hero.title : heroPin?.displayName}
             </Typography>
             <Stack direction="row" spacing={1}>
-              {hero ? (
-                <>
-                  <Button
-                    variant="contained"
-                    startIcon={<PlayArrowIcon />}
-                    onClick={() => onNavigate(`#/play?path=${encodeURIComponent(hero.path)}`)}
-                  >
-                    Resume ({formatDuration(hero.positionSeconds)})
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    startIcon={<FolderOpenIcon />}
-                    onClick={() =>
-                      onNavigate(`#/explorer?path=${encodeURIComponent(hero.folderPath)}`)
-                    }
-                  >
-                    Folder
-                  </Button>
-                </>
-              ) : heroPin ? (
-                <Button
-                  variant="contained"
-                  startIcon={<FolderOpenIcon />}
-                  onClick={() =>
-                    onNavigate(`#/explorer?path=${encodeURIComponent(heroPin.folderPath)}`)
-                  }
-                >
-                  Open Folder
-                </Button>
-              ) : null}
+              {renderHeroActions()}
             </Stack>
           </Box>
         </Box>
@@ -321,7 +331,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             color: COLORS.bgBlack,
             border: `1px solid ${COLORS.grayBorder}`,
             '&:hover': {
-              backgroundColor: '#e2e5ea',
+              backgroundColor: COLORS.whiteHover,
             },
           }}
         >

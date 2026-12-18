@@ -65,6 +65,18 @@ export function getParentPath(mediaPath: string): string {
   return path.posix.dirname(normalized);
 }
 
+export const IGNORED_NAMES = new Set([
+  '.DS_Store',
+  'Thumbs.db',
+  '@eaDir',
+  '$RECYCLE.BIN',
+  'System Volume Information',
+]);
+
+export function shouldIgnoreEntry(name: string): boolean {
+  return name.startsWith('.') || name.startsWith('._') || IGNORED_NAMES.has(name);
+}
+
 export function getBaseName(mediaPath: string): string {
   const normalized = normalizeMediaPath(mediaPath);
   return path.posix.basename(normalized);

@@ -4,16 +4,11 @@ import {
   BottomNavigation,
   BottomNavigationAction,
   Box,
-  Button,
   Divider,
-  FormControlLabel,
   IconButton,
   Menu,
   MenuItem,
   Paper,
-  Radio,
-  RadioGroup,
-  Switch,
   Toolbar,
   Typography,
 } from '@mui/material';
@@ -23,10 +18,9 @@ import HistoryIcon from '@mui/icons-material/History';
 import SettingsIcon from '@mui/icons-material/Settings';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import SyncIcon from '@mui/icons-material/Sync';
-import { apiFetch } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { useViewMode, type ForcedViewMode } from '../../context/ViewModeContext';
-import { useDebugToast } from '../../context/DebugToastContext';
+import { SPIN_ICON_SX, useLayoutActions } from '../../hooks/useLayoutActions';
+import { SettingsMenuContent } from './SettingsMenuContent';
 import type { AppRoute } from './WebLayout';
 import { COLORS } from '../../theme';
 
@@ -42,37 +36,11 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
   children,
 }) => {
   const { profile, logout } = useAuth();
-  const { forcedMode, setForcedMode } = useViewMode();
-  const { enabled: debugEnabled, setEnabled: setDebugEnabled } = useDebugToast();
-
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [generatingThumbs, setGeneratingThumbs] = useState(false);
 
-  const handleGenerateThumbnails = async () => {
-    if (generatingThumbs) return;
-    setGeneratingThumbs(true);
-    try {
-      await apiFetch('/video/thumbnails/generate', { method: 'POST' });
-    } catch {
-      // ignore
-    } finally {
-      setGeneratingThumbs(false);
-      setMenuAnchor(null);
-    }
-  };
-
-  const handleSync = async () => {
-    if (syncing) return;
-    setSyncing(true);
-    try {
-      await apiFetch('/video/sync', { method: 'POST' });
-    } catch {
-      // ignore
-    } finally {
-      setSyncing(false);
-    }
-  };
+  const { syncing, generatingThumbs, handleSync, handleGenerateThumbnails } = useLayoutActions(
+    () => setMenuAnchor(null)
+  );
 
   return (
     <Box sx={{ minHeight: '100vh', backgroundColor: COLORS.bgBlack, pb: 7 }}>
@@ -91,20 +59,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
               disabled={syncing}
               title="Sync Jellyfin Library"
             >
-              <SyncIcon
-                fontSize="small"
-                sx={
-                  syncing
-                    ? {
-                        animation: 'spin 1s linear infinite',
-                        '@keyframes spin': {
-                          '0%': { transform: 'rotate(0deg)' },
-                          '100%': { transform: 'rotate(360deg)' },
-                        },
-                      }
-                    : undefined
-                }
-              />
+              <SyncIcon fontSize="small" sx={syncing ? SPIN_ICON_SX : undefined} />
             </IconButton>
           )}
           <IconButton size="small" onClick={(e) => setMenuAnchor(e.currentTarget)}>
@@ -118,41 +73,11 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
         open={Boolean(menuAnchor)}
         onClose={() => setMenuAnchor(null)}
       >
-        <Box sx={{ px: 2, py: 1, minWidth: 190 }}>
-          <Typography variant="caption" sx={{ color: COLORS.grayMuted, fontWeight: 700 }}>
-            VIEW MODE
-          </Typography>
-          <RadioGroup
-            value={forcedMode}
-            onChange={(e) => setForcedMode(e.target.value as ForcedViewMode)}
-          >
-            <FormControlLabel value="auto" control={<Radio size="small" />} label="Auto" />
-            <FormControlLabel value="web" control={<Radio size="small" />} label="Web" />
-            <FormControlLabel value="mobile" control={<Radio size="small" />} label="Mobile" />
-            <FormControlLabel value="tv" control={<Radio size="small" />} label="TV" />
-          </RadioGroup>
-          <Divider sx={{ my: 0.75 }} />
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                checked={debugEnabled}
-                onChange={(e) => setDebugEnabled(e.target.checked)}
-              />
-            }
-            label={<Typography variant="body2">Debug Toast</Typography>}
-          />
-          <Divider sx={{ my: 0.75 }} />
-          <Button
-            fullWidth
-            variant="outlined"
-            size="small"
-            disabled={generatingThumbs}
-            onClick={handleGenerateThumbnails}
-          >
-            {generatingThumbs ? 'Starting...' : 'Generate Thumbnails'}
-          </Button>
-        </Box>
+        <SettingsMenuContent
+          generatingThumbs={generatingThumbs}
+          onGenerateThumbnails={handleGenerateThumbnails}
+          minWidth={190}
+        />
         <Divider />
         <MenuItem
           onClick={() => {

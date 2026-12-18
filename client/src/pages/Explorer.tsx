@@ -16,6 +16,7 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import { apiFetch } from '../api/client';
+import { MEDIA_ITEM_TYPE } from '../constants';
 import { MediaCard } from '../components/Common/MediaCard';
 import { ThumbnailDialog } from '../components/Common/ThumbnailDialog';
 import { BookmarkDialog } from '../components/Common/BookmarkDialog';
@@ -74,8 +75,8 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
 
     if (sortBy === 'name') return filtered;
 
-    const folders = filtered.filter((i) => i.type === 'folder');
-    const videos = filtered.filter((i) => i.type === 'video');
+    const folders = filtered.filter((i) => i.type === MEDIA_ITEM_TYPE.FOLDER);
+    const videos = filtered.filter((i) => i.type === MEDIA_ITEM_TYPE.VIDEO);
     if (sortBy === 'size') {
       videos.sort((a, b) => (b.sizeBytes || 0) - (a.sizeBytes || 0));
     } else if (sortBy === 'recent') {
@@ -106,7 +107,7 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
 
   const handleBulkPin = async (pin: boolean) => {
     const folderItems = items.filter(
-      (i) => i.type === 'folder' && selectedPaths.has(i.path)
+      (i) => i.type === MEDIA_ITEM_TYPE.FOLDER && selectedPaths.has(i.path)
     );
     for (const f of folderItems) {
       if (pin) {
@@ -137,6 +138,77 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
       });
     }
     void loadDirectory();
+  };
+
+  const renderExplorerContent = () => {
+    if (loading) {
+      return (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+          <CircularProgress size={28} />
+        </Box>
+      );
+    }
+    if (error) {
+      return (
+        <Typography color="error" variant="body2">
+          {error}
+        </Typography>
+      );
+    }
+    if (filteredItems.length === 0) {
+      return (
+        <Typography variant="body2" sx={{ color: COLORS.grayMuted, py: 4, textAlign: 'center' }}>
+          No items found.
+        </Typography>
+      );
+    }
+    return (
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))',
+          gap: 1,
+        }}
+      >
+        {filteredItems.map((item) => {
+          const pct =
+            item.progress && item.progress.durationSeconds > 0
+              ? (item.progress.positionSeconds / item.progress.durationSeconds) * 100
+              : 0;
+          const isFolder = item.type === MEDIA_ITEM_TYPE.FOLDER;
+          return (
+            <MediaCard
+              key={item.path}
+              type={item.type}
+              title={item.name}
+              subtitle={item.type === MEDIA_ITEM_TYPE.VIDEO ? formatBytes(item.sizeBytes) : undefined}
+              thumbnailUrl={item.thumbnailUrl}
+              isPinned={item.isPinned}
+              progressPercent={pct}
+              selectable={selectMode && isFolder}
+              selected={isFolder && selectedPaths.has(item.path)}
+              onClick={() => {
+                if (selectMode) {
+                  if (isFolder) {
+                    toggleSelect(item.path);
+                  }
+                  return;
+                }
+                if (isFolder) {
+                  onNavigate(`#/explorer?path=${encodeURIComponent(item.path)}`);
+                } else {
+                  onNavigate(`#/play?path=${encodeURIComponent(item.path)}`);
+                }
+              }}
+              onContextMenu={(e) => {
+                setMenuAnchor(e.currentTarget);
+                setMenuItem(item);
+              }}
+            />
+          );
+        })}
+      </Box>
+    );
   };
 
   return (
@@ -236,64 +308,7 @@ export const Explorer: React.FC<ExplorerProps> = ({ currentPath, onNavigate }) =
         </Stack>
       )}
 
-      {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-          <CircularProgress size={28} />
-        </Box>
-      ) : error ? (
-        <Typography color="error" variant="body2">
-          {error}
-        </Typography>
-      ) : filteredItems.length === 0 ? (
-        <Typography variant="body2" sx={{ color: COLORS.grayMuted, py: 4, textAlign: 'center' }}>
-          No items found.
-        </Typography>
-      ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))',
-            gap: 1,
-          }}
-        >
-          {filteredItems.map((item) => {
-            const pct =
-              item.progress && item.progress.durationSeconds > 0
-                ? (item.progress.positionSeconds / item.progress.durationSeconds) * 100
-                : 0;
-            return (
-              <MediaCard
-                key={item.path}
-                type={item.type}
-                title={item.name}
-                subtitle={item.type === 'video' ? formatBytes(item.sizeBytes) : undefined}
-                thumbnailUrl={item.thumbnailUrl}
-                isPinned={item.isPinned}
-                progressPercent={pct}
-                selectable={selectMode && item.type === 'folder'}
-                selected={item.type === 'folder' && selectedPaths.has(item.path)}
-                onClick={() => {
-                  if (selectMode) {
-                    if (item.type === 'folder') {
-                      toggleSelect(item.path);
-                    }
-                    return;
-                  }
-                  if (item.type === 'folder') {
-                    onNavigate(`#/explorer?path=${encodeURIComponent(item.path)}`);
-                  } else {
-                    onNavigate(`#/play?path=${encodeURIComponent(item.path)}`);
-                  }
-                }}
-                onContextMenu={(e) => {
-                  setMenuAnchor(e.currentTarget);
-                  setMenuItem(item);
-                }}
-              />
-            );
-          })}
-        </Box>
-      )}
+      {renderExplorerContent()}
 
       <Menu
         anchorEl={menuAnchor}

@@ -15,6 +15,11 @@ import {
   naturalSort,
   normalizeMediaPath,
 } from '../utils/pathUtils.js';
+import {
+  DEFAULT_HLS_TRANSCODE_PARAMS,
+  ERROR_MESSAGES,
+  STREAM_PROXY_BASE,
+} from '../constants.js';
 
 export interface VideoTrackInfo {
   codec: string;
@@ -191,7 +196,7 @@ export class StreamingService {
   ): Promise<VideoMetadata> {
     const normalized = normalizeMediaPath(videoPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }
@@ -339,11 +344,9 @@ export class StreamingService {
     }
 
     const playSessionId = crypto.randomUUID().replace(/-/g, '');
-    const mediaPathParam = encodeURIComponent(metadata.path);
-    const tokenParam = encodeURIComponent(sessionToken);
 
     if (resolvedMode === 'direct') {
-      const proxyPath = `/api/stream/video/proxy/Videos/${metadata.itemId}/stream`;
+      const proxyPath = `${STREAM_PROXY_BASE}/Videos/${metadata.itemId}/stream`;
       const query = new URLSearchParams({
         Static: 'true',
         MediaSourceId: metadata.itemId,
@@ -361,19 +364,19 @@ export class StreamingService {
     const hlsParams = new URLSearchParams({
       MediaSourceId: metadata.itemId,
       PlaySessionId: playSessionId,
-      VideoCodec: 'h264',
-      AudioCodec: 'aac,mp3',
-      VideoBitrate: '20000000',
-      MaxStreamingBitrate: '20000000',
-      AudioBitrate: '320000',
-      MaxWidth: '1920',
-      MaxHeight: '1080',
-      TranscodingMaxAudioChannels: '6',
-      AllowVideoStreamCopy: 'true',
-      AllowAudioStreamCopy: 'true',
-      SegmentContainer: 'mp4',
-      MinSegments: '1',
-      BreakOnNonKeyFrames: 'true',
+      VideoCodec: DEFAULT_HLS_TRANSCODE_PARAMS.VideoCodec,
+      AudioCodec: DEFAULT_HLS_TRANSCODE_PARAMS.AudioCodec,
+      VideoBitrate: DEFAULT_HLS_TRANSCODE_PARAMS.VideoBitrate,
+      MaxStreamingBitrate: DEFAULT_HLS_TRANSCODE_PARAMS.MaxStreamingBitrate,
+      AudioBitrate: DEFAULT_HLS_TRANSCODE_PARAMS.AudioBitrate,
+      MaxWidth: DEFAULT_HLS_TRANSCODE_PARAMS.MaxWidth,
+      MaxHeight: DEFAULT_HLS_TRANSCODE_PARAMS.MaxHeight,
+      TranscodingMaxAudioChannels: DEFAULT_HLS_TRANSCODE_PARAMS.TranscodingMaxAudioChannels,
+      AllowVideoStreamCopy: DEFAULT_HLS_TRANSCODE_PARAMS.AllowVideoStreamCopy,
+      AllowAudioStreamCopy: DEFAULT_HLS_TRANSCODE_PARAMS.AllowAudioStreamCopy,
+      SegmentContainer: DEFAULT_HLS_TRANSCODE_PARAMS.SegmentContainer,
+      MinSegments: DEFAULT_HLS_TRANSCODE_PARAMS.MinSegments,
+      BreakOnNonKeyFrames: DEFAULT_HLS_TRANSCODE_PARAMS.BreakOnNonKeyFrames,
       token: sessionToken,
       mediaPath: metadata.path,
     });
@@ -383,12 +386,10 @@ export class StreamingService {
     }
     if (opts.subtitleTrack !== undefined && opts.subtitleTrack !== null) {
       hlsParams.set('SubtitleStreamIndex', String(opts.subtitleTrack));
-      hlsParams.set('SubtitleMethod', 'Encode');
+      hlsParams.set('SubtitleMethod', DEFAULT_HLS_TRANSCODE_PARAMS.SubtitleMethod);
     }
 
-    const proxyPath = `/api/stream/video/proxy/Videos/${metadata.itemId}/master.m3u8`;
-    void mediaPathParam;
-    void tokenParam;
+    const proxyPath = `${STREAM_PROXY_BASE}/Videos/${metadata.itemId}/master.m3u8`;
 
     return {
       url: `${proxyPath}?${hlsParams.toString()}`,
@@ -404,7 +405,7 @@ export class StreamingService {
     const mediaPath = typeof req.query.mediaPath === 'string' ? req.query.mediaPath : '';
 
     if (!mediaPath || !AuthService.isPathAllowed(mediaPath, profile.allowedPaths)) {
-      res.status(403).json({ error: 'Access denied' });
+      res.status(403).json({ error: ERROR_MESSAGES.ACCESS_DENIED });
       return;
     }
 
@@ -453,7 +454,7 @@ export class StreamingService {
         const params = new URLSearchParams(subSearch || '');
         params.set('token', sessionToken);
         params.set('mediaPath', mediaPath);
-        return `/api/stream/video/proxy${subPathname}?${params.toString()}`;
+        return `${STREAM_PROXY_BASE}${subPathname}?${params.toString()}`;
       };
 
       const rewritten = rawPlaylist
@@ -509,7 +510,7 @@ export class StreamingService {
     const profile = req.profile!;
     const rawPath = typeof req.query.path === 'string' ? req.query.path : '';
     if (!rawPath || !AuthService.isPathAllowed(rawPath, profile.allowedPaths)) {
-      res.status(403).json({ error: 'Access denied' });
+      res.status(403).json({ error: ERROR_MESSAGES.ACCESS_DENIED });
       return;
     }
 
@@ -528,7 +529,7 @@ export class StreamingService {
   }> {
     const normalized = normalizeMediaPath(videoPath);
     if (!AuthService.isPathAllowed(normalized, profile.allowedPaths)) {
-      const err = new Error('Access denied') as Error & { status?: number };
+      const err = new Error(ERROR_MESSAGES.ACCESS_DENIED) as Error & { status?: number };
       err.status = 403;
       throw err;
     }

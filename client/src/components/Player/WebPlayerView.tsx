@@ -26,8 +26,21 @@ import SkipPreviousIcon from '@mui/icons-material/SkipPrevious';
 import SkipNextIcon from '@mui/icons-material/SkipNext';
 import ReplayIcon from '@mui/icons-material/Replay';
 import type { StreamModePref, VideoPlayerActions, VideoPlayerState } from '../../hooks/useVideoPlayer';
+import type { VideoMetadata } from '../../types/api';
 import { formatBytes, formatDuration } from '../../utils/format';
 import { COLORS } from '../../theme';
+
+function buildMediaBadge(meta: VideoMetadata | null, streamMode: 'direct' | 'hls'): string {
+  if (!meta) return '';
+  return [
+    meta.videoStream?.height ? `${meta.videoStream.height}p` : null,
+    meta.videoStream?.codec?.toUpperCase(),
+    meta.totalSizeBytes ? formatBytes(meta.totalSizeBytes) : null,
+    streamMode.toUpperCase(),
+  ]
+    .filter(Boolean)
+    .join(' • ');
+}
 
 interface WebPlayerViewProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -92,16 +105,7 @@ export const WebPlayerView: React.FC<WebPlayerViewProps> = ({
   });
 
   const meta = state.metadata;
-  const mediaBadge = meta
-    ? [
-        meta.videoStream?.height ? `${meta.videoStream.height}p` : null,
-        meta.videoStream?.codec?.toUpperCase(),
-        meta.totalSizeBytes ? formatBytes(meta.totalSizeBytes) : null,
-        state.streamMode.toUpperCase(),
-      ]
-        .filter(Boolean)
-        .join(' • ')
-    : '';
+  const mediaBadge = buildMediaBadge(meta, state.streamMode);
 
   return (
     <Box
@@ -110,7 +114,7 @@ export const WebPlayerView: React.FC<WebPlayerViewProps> = ({
       sx={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: '#000',
+        backgroundColor: COLORS.pureBlack,
         zIndex: 1300,
         display: 'flex',
         alignItems: 'center',

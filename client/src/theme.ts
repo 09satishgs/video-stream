@@ -1,6 +1,7 @@
 import { createTheme } from '@mui/material/styles';
 
 export const COLORS = {
+  pureBlack: '#000000',
   bgBlack: '#0a0a0c',
   slateDark: '#12151a',
   slateSurface: '#181c22',
@@ -9,6 +10,7 @@ export const COLORS = {
   grayBorder: '#343b48',
   grayMuted: '#9aa2b1',
   white: '#ffffff',
+  whiteHover: '#e2e5ea',
   redDanger: '#d32f2f',
   redDangerHover: '#b71c1c',
 };
@@ -111,7 +113,7 @@ export const appTheme = createTheme({
           backgroundColor: COLORS.white,
           color: COLORS.bgBlack,
           '&:hover': {
-            backgroundColor: '#e2e5ea',
+            backgroundColor: COLORS.whiteHover,
           },
         },
         outlined: {

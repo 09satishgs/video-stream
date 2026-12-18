@@ -66,7 +66,7 @@ export const MobilePlayerView: React.FC<MobilePlayerViewProps> = ({
       sx={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: '#000',
+        backgroundColor: COLORS.pureBlack,
         zIndex: 1300,
         display: 'flex',
         alignItems: 'center',

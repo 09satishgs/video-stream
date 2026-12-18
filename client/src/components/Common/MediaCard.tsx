@@ -13,12 +13,13 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { withAuthToken } from '../../api/client';
+import { MEDIA_ITEM_TYPE, type MediaItemType } from '../../constants';
 import { COLORS } from '../../theme';
 
 export interface MediaCardProps {
   title: string;
   subtitle?: string;
-  type: 'folder' | 'video';
+  type: MediaItemType;
   thumbnailUrl?: string | null;
   progressPercent?: number;
   isPinned?: boolean;
@@ -95,7 +96,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
 
           {!resolvedThumb && (
             <Box sx={{ color: COLORS.grayMuted }}>
-              {type === 'folder' ? (
+              {type === MEDIA_ITEM_TYPE.FOLDER ? (
                 <FolderIcon sx={{ fontSize: 40 }} />
               ) : (
                 <MovieIcon sx={{ fontSize: 40 }} />

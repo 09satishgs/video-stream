@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -43,13 +43,13 @@ export const TVPlayerView: React.FC<TVPlayerViewProps> = ({
   const seekCommitTimer = useRef<number | null>(null);
   const osdTimer = useRef<number | null>(null);
 
-  const wakeOsd = () => {
+  const wakeOsd = useCallback(() => {
     setOsdVisible(true);
     if (osdTimer.current) window.clearTimeout(osdTimer.current);
     osdTimer.current = window.setTimeout(() => {
       if (state.isPlaying && !drawer) setOsdVisible(false);
     }, 4000);
-  };
+  }, [state.isPlaying, drawer]);
 
   useTvNavigation({
     enabled: Boolean(drawer),
@@ -94,7 +94,7 @@ export const TVPlayerView: React.FC<TVPlayerViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [drawer, actions, wakeOsd]);
 
   const meta = state.metadata;
   const displayTime = Math.max(0, state.currentTime + seekPreviewDelta);
@@ -106,7 +106,7 @@ export const TVPlayerView: React.FC<TVPlayerViewProps> = ({
       sx={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: '#000',
+        backgroundColor: COLORS.pureBlack,
         zIndex: 1300,
         display: 'flex',
         alignItems: 'center',

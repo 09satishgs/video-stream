@@ -47,6 +47,19 @@ export interface VideoPlayerActions {
   closePlayer: () => void;
 }
 
+function resolveStartPosition(
+  initialTime: number | undefined,
+  saved: VideoMetadata['savedProgress']
+): number {
+  if (typeof initialTime === 'number') return initialTime;
+  if (saved && saved.positionSeconds >= 5) return saved.positionSeconds;
+  return 0;
+}
+
+function buildPlayHash(path: string, start = 0): string {
+  return `#/play?path=${encodeURIComponent(path)}&start=${start}`;
+}
+
 export function useVideoPlayer(
   videoPath: string,
   initialTime?: number,
@@ -221,12 +234,7 @@ export function useVideoPlayer(
         if (cancelled) return;
 
         const saved = meta.savedProgress;
-        const startAt =
-          typeof initialTime === 'number'
-            ? initialTime
-            : saved && saved.positionSeconds >= 5
-            ? saved.positionSeconds
-            : 0;
+        const startAt = resolveStartPosition(initialTime, saved);
 
         let defaultAudio: number | null =
           saved?.audioTrackIndex ??
@@ -364,7 +372,7 @@ export function useVideoPlayer(
     if (state.autoNextCountdown === null) return;
     if (state.autoNextCountdown <= 0) {
       if (state.nextVideo && onNavigate) {
-        onNavigate(`#/play?path=${encodeURIComponent(state.nextVideo.path)}&start=0`);
+        onNavigate(buildPlayHash(state.nextVideo.path));
       }
       return;
     }
@@ -513,7 +521,7 @@ export function useVideoPlayer(
     const prev = latestStateRef.current.prevVideo;
     if (prev && onNavigate) {
       void syncProgress();
-      onNavigate(`#/play?path=${encodeURIComponent(prev.path)}&start=0`);
+      onNavigate(buildPlayHash(prev.path));
     }
   }, [onNavigate, syncProgress]);
 
@@ -521,7 +529,7 @@ export function useVideoPlayer(
     const next = latestStateRef.current.nextVideo;
     if (next && onNavigate) {
       void syncProgress();
-      onNavigate(`#/play?path=${encodeURIComponent(next.path)}&start=0`);
+      onNavigate(buildPlayHash(next.path));
     }
   }, [onNavigate, syncProgress]);
 
