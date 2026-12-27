@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { config } from '../config.js';
 
 const SUPPORTED_VIDEO_EXTENSIONS = new Set([
   '.mp4',
@@ -27,19 +26,11 @@ export function normalizeMediaPath(inputPath: string): string {
   return normalized;
 }
 
-export function isWithinMediaDir(normalizedPath: string): boolean {
-  const base = config.mediaDir;
-  return normalizedPath === base || normalizedPath.startsWith(`${base}/`);
-}
-
 export function isPathAllowed(requestedPath: string, allowedPaths: string[]): boolean {
   const normalized = normalizeMediaPath(requestedPath);
-  if (!isWithinMediaDir(normalized)) {
-    return false;
-  }
   return allowedPaths.some((allowed) => {
     const normAllowed = normalizeMediaPath(allowed);
-    if (!isWithinMediaDir(normAllowed)) {
+    if (!normAllowed || normAllowed === '/') {
       return false;
     }
     return normalized === normAllowed || normalized.startsWith(`${normAllowed}/`);

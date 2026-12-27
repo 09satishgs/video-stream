@@ -10,6 +10,7 @@ export interface AppConfig {
   jellyfinLibraryId: string;
   sessionSecret: string;
   initialProfilesJson: string;
+  profileUpdateIndex: number;
   sessionTtlDays: number;
 }
 
@@ -32,5 +33,9 @@ export const config: AppConfig = {
   jellyfinLibraryId: process.env.JELLYFIN_LIBRARY_ID || '',
   sessionSecret: process.env.SESSION_SECRET || 'dev_session_secret_change_me',
   initialProfilesJson: process.env.INITIAL_PROFILES_JSON || '',
+  profileUpdateIndex: (() => {
+    const raw = Number(process.env.PROFILE_UPDATE_INDEX ?? 0);
+    return Number.isFinite(raw) ? Math.trunc(raw) : 0;
+  })(),
   sessionTtlDays: Number(process.env.SESSION_TTL_DAYS || 30),
 };

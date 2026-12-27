@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
 import { appTheme, COLORS } from './theme';
+import { apiFetch } from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ViewModeProvider, useViewMode } from './context/ViewModeContext';
 import { DebugToastProvider } from './context/DebugToastContext';
@@ -37,6 +38,15 @@ const AppShell: React.FC = () => {
   const { profile, isLoading } = useAuth();
   const { resolvedMode } = useViewMode();
   const [hash, setHash] = useState<string>(() => window.location.hash || '#/home');
+  const hasSyncedOnOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (!profile || hasSyncedOnOpenRef.current) return;
+    hasSyncedOnOpenRef.current = true;
+    void apiFetch('/video/sync', { method: 'POST' }).catch(() => {
+      // ignore sync error on startup
+    });
+  }, [profile]);
 
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash || '#/home');

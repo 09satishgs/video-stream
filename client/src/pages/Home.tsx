@@ -37,7 +37,8 @@ function getFolderName(folderPath: string): string {
 
 type HomeMenuContext =
   | { kind: 'continue'; item: ContinueWatchingItem }
-  | { kind: 'recent'; item: RecentVideoItem };
+  | { kind: 'recent'; item: RecentVideoItem }
+  | { kind: 'pin'; item: PinnedFolder };
 
 export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
   const [continueItems, setContinueItems] = useState<ContinueWatchingItem[]>([]);
@@ -84,6 +85,14 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
       `/playback/history?path=${encodeURIComponent(path)}&includeProgress=true`,
       { method: 'DELETE' }
     );
+    void loadData();
+  };
+
+  const handleUnpin = async (folderPath: string) => {
+    setMenuAnchor(null);
+    await apiFetch(`/explorer/pins?folderPath=${encodeURIComponent(folderPath)}`, {
+      method: 'DELETE',
+    });
     void loadData();
   };
 
@@ -299,6 +308,10 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                 onClick={() =>
                   onNavigate(`#/explorer?path=${encodeURIComponent(pin.folderPath)}`)
                 }
+                onContextMenu={(e) => {
+                  setMenuAnchor(e.currentTarget);
+                  setMenuCtx({ kind: 'pin', item: pin });
+                }}
               />
             ))}
           </Box>
@@ -352,7 +365,26 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
         open={Boolean(menuAnchor)}
         onClose={() => setMenuAnchor(null)}
       >
-        {menuCtx && (
+        {menuCtx?.kind === 'pin' && (
+          <MenuItem
+            onClick={() => {
+              const targetPath = menuCtx.item.folderPath;
+              setMenuAnchor(null);
+              onNavigate(`#/explorer?path=${encodeURIComponent(targetPath)}`);
+            }}
+          >
+            Open Folder
+          </MenuItem>
+        )}
+        {menuCtx?.kind === 'pin' && (
+          <MenuItem
+            sx={{ color: COLORS.redDanger }}
+            onClick={() => void handleUnpin(menuCtx.item.folderPath)}
+          >
+            Unpin
+          </MenuItem>
+        )}
+        {menuCtx && menuCtx.kind !== 'pin' && (
           <MenuItem
             onClick={() => {
               const targetPath = menuCtx.item.path;
@@ -363,7 +395,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             Play / Resume
           </MenuItem>
         )}
-        {menuCtx && (
+        {menuCtx && menuCtx.kind !== 'pin' && (
           <MenuItem
             onClick={() => {
               const targetPath = menuCtx.item.path;
@@ -374,7 +406,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             Start from Beginning
           </MenuItem>
         )}
-        {menuCtx && (
+        {menuCtx && menuCtx.kind !== 'pin' && (
           <MenuItem
             onClick={() => {
               const folder = menuCtx.item.folderPath;
@@ -385,7 +417,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
             Open Containing Folder
           </MenuItem>
         )}
-        {menuCtx && (
+        {menuCtx && menuCtx.kind !== 'pin' && (
           <MenuItem
             onClick={() => {
               setBookmarkTarget({ path: menuCtx.item.path, title: menuCtx.item.title });

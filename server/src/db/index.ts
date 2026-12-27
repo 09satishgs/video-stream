@@ -84,7 +84,17 @@ interface SeedProfileInput {
 export async function seedInitialProfiles(): Promise<void> {
   const countRes = await pool.query<{ count: string }>('SELECT COUNT(*) AS count FROM profiles');
   const count = Number(countRes.rows[0]?.count ?? 0);
-  if (count > 0) {
+
+  const stateRes = await pool.query<{ value: string }>(
+    `SELECT value FROM app_state WHERE key = 'profile_update_index'`
+  );
+  const storedRaw = stateRes.rows[0]?.value;
+  const lastIndex = storedRaw !== undefined && Number.isFinite(Number(storedRaw))
+    ? Math.trunc(Number(storedRaw))
+    : 0;
+  const targetIndex = config.profileUpdateIndex;
+
+  if (count > 0 && targetIndex <= lastIndex) {
     return;
   }
 
@@ -112,29 +122,64 @@ export async function seedInitialProfiles(): Promise<void> {
     ];
   }
 
-  for (const item of seeds) {
-    const id =
-      item.id?.trim() ||
-      item.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') ||
-      crypto.randomUUID();
-    const pinHash =
-      item.pin_hash ||
-      item.pinHash ||
-      (item.pin ? hashPin(String(item.pin)) : null);
-    const isAdmin = Boolean(item.is_admin ?? item.isAdmin ?? false);
-    const rawPaths = item.allowed_paths ?? item.allowedPaths ?? [config.mediaDir];
-    const allowedPaths = rawPaths.map((p) => normalizeMediaPath(p));
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const keptIds: string[] = [];
 
-    await pool.query(
-      `INSERT INTO profiles (id, name, pin_hash, is_admin, allowed_paths)
-       VALUES ($1, $2, $3, $4, $5::jsonb)
-       ON CONFLICT (id) DO NOTHING`,
-      [id, item.name, pinHash, isAdmin, JSON.stringify(allowedPaths)]
+    for (const item of seeds) {
+      const id =
+        item.id?.trim() ||
+        item.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') ||
+        crypto.randomUUID();
+      keptIds.push(id);
+
+      const pinHash =
+        item.pin_hash ||
+        item.pinHash ||
+        (item.pin ? hashPin(String(item.pin)) : null);
+      const isAdmin = Boolean(item.is_admin ?? item.isAdmin ?? false);
+      const rawPaths = item.allowed_paths ?? item.allowedPaths ?? [config.mediaDir];
+      const allowedPaths = rawPaths.map((p) => normalizeMediaPath(p));
+
+      await client.query(
+        `INSERT INTO profiles (id, name, pin_hash, is_admin, allowed_paths, updated_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           pin_hash = EXCLUDED.pin_hash,
+           is_admin = EXCLUDED.is_admin,
+           allowed_paths = EXCLUDED.allowed_paths,
+           updated_at = NOW()`,
+        [id, item.name, pinHash, isAdmin, JSON.stringify(allowedPaths)]
+      );
+    }
+
+    await client.query(
+      'DELETE FROM profiles WHERE NOT (id = ANY($1::text[]))',
+      [keptIds]
     );
-  }
 
-  console.log(`[DB] Seeded ${seeds.length} initial profile(s).`);
+    await client.query(
+      `INSERT INTO app_state (key, value, updated_at)
+       VALUES ('profile_update_index', $1, NOW())
+       ON CONFLICT (key) DO UPDATE SET
+         value = EXCLUDED.value,
+         updated_at = NOW()`,
+      [String(Math.max(targetIndex, lastIndex))]
+    );
+
+    await client.query('COMMIT');
+    console.log(
+      `[DB] Synced ${seeds.length} profile(s) (PROFILE_UPDATE_INDEX: ${lastIndex} -> ${Math.max(targetIndex, lastIndex)}).`
+    );
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
