@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ViewModeProvider, useViewMode } from './context/ViewModeContext';
 import { DebugToastProvider } from './context/DebugToastContext';
 import { DebugToast } from './components/Common/DebugToast';
+import { DashboardSwitchButton } from './components/Common/DashboardSwitchButton';
 import { WebLayout, type AppRoute } from './components/Layout/WebLayout';
 import { MobileLayout } from './components/Layout/MobileLayout';
 import { ProfileSelector } from './pages/ProfileSelector';
@@ -107,6 +108,7 @@ export const App: React.FC = () => {
         <ViewModeProvider>
           <AuthProvider>
             <AppShell />
+            <DashboardSwitchButton />
             <DebugToast />
           </AuthProvider>
         </ViewModeProvider>
