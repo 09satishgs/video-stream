@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
 import { appTheme, COLORS } from './theme';
 import { apiFetch } from './api/client';
@@ -9,12 +9,18 @@ import { DebugToast } from './components/Common/DebugToast';
 import { DashboardSwitchButton } from './components/Common/DashboardSwitchButton';
 import { WebLayout, type AppRoute } from './components/Layout/WebLayout';
 import { MobileLayout } from './components/Layout/MobileLayout';
+import { TVLayout } from './components/Layout/TVLayout';
 import { ProfileSelector } from './pages/ProfileSelector';
 import { Home } from './pages/Home';
 import { Explorer } from './pages/Explorer';
+import { TVExplorer } from './pages/TVExplorer';
 import { History } from './pages/History';
 import { PlayerPage } from './pages/PlayerPage';
 import { useTvNavigation } from './hooks/useTvNavigation';
+
+const RemoteShortcutProvider = lazy(() =>
+  import('./tv/RemoteShortcutContext').then((m) => ({ default: m.RemoteShortcutProvider }))
+);
 
 function parseHash(rawHash: string): {
   route: AppRoute;
@@ -87,27 +93,42 @@ const AppShell: React.FC = () => {
     return <ProfileSelector />;
   }
 
+  let content: React.ReactNode;
   if (parsed.route === 'play') {
-    return (
+    content = (
       <PlayerPage
         videoPath={parsed.path}
         initialTime={parsed.start}
         onNavigate={navigate}
       />
     );
+  } else {
+    let Layout = WebLayout;
+    if (resolvedMode === 'mobile') Layout = MobileLayout;
+    else if (resolvedMode === 'tv') Layout = TVLayout;
+
+    const ExplorerComponent = resolvedMode === 'tv' ? TVExplorer : Explorer;
+
+    content = (
+      <Layout activeRoute={parsed.route} onNavigate={navigate}>
+        {parsed.route === 'home' && <Home onNavigate={navigate} />}
+        {parsed.route === 'explorer' && (
+          <ExplorerComponent currentPath={parsed.path} onNavigate={navigate} />
+        )}
+        {parsed.route === 'history' && <History onNavigate={navigate} />}
+      </Layout>
+    );
   }
 
-  const Layout = resolvedMode === 'mobile' ? MobileLayout : WebLayout;
+  if (resolvedMode === 'tv') {
+    return (
+      <Suspense fallback={null}>
+        <RemoteShortcutProvider>{content}</RemoteShortcutProvider>
+      </Suspense>
+    );
+  }
 
-  return (
-    <Layout activeRoute={parsed.route} onNavigate={navigate}>
-      {parsed.route === 'home' && <Home onNavigate={navigate} />}
-      {parsed.route === 'explorer' && (
-        <Explorer currentPath={parsed.path} onNavigate={navigate} />
-      )}
-      {parsed.route === 'history' && <History onNavigate={navigate} />}
-    </Layout>
-  );
+  return <>{content}</>;
 };
 
 export const App: React.FC = () => {

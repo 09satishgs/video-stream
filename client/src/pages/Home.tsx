@@ -3,11 +3,9 @@ import {
   Box,
   Button,
   CircularProgress,
-  Fab,
   Menu,
   MenuItem,
   Stack,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
@@ -17,6 +15,7 @@ import { apiFetch, withAuthToken } from '../api/client';
 import { MediaCard } from '../components/Common/MediaCard';
 import { BookmarkDialog } from '../components/Common/BookmarkDialog';
 import { BookmarksModal } from '../components/Common/BookmarksModal';
+import { ShortcutBadge, useRemoteAction } from '../tv/RemoteShortcutContext';
 import type {
   BookmarkCollection,
   ContinueWatchingItem,
@@ -51,6 +50,8 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuCtx, setMenuCtx] = useState<HomeMenuContext | null>(null);
   const [bookmarkTarget, setBookmarkTarget] = useState<{ path: string; title: string } | null>(null);
+
+  useRemoteAction('Open_Bookmarks', () => setBookmarksModalOpen((o) => !o));
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -331,26 +332,23 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           </Box>
         )}
 
-      <Tooltip title="Bookmarks">
-        <Fab
-          size="medium"
-          onClick={() => setBookmarksModalOpen(true)}
-          sx={{
-            position: 'fixed',
-            bottom: { xs: 70, sm: 24 },
-            right: 24,
-            zIndex: 1050,
-            backgroundColor: COLORS.white,
-            color: COLORS.bgBlack,
-            border: `1px solid ${COLORS.grayBorder}`,
-            '&:hover': {
-              backgroundColor: COLORS.whiteHover,
-            },
-          }}
-        >
-          <BookmarksIcon />
-        </Fab>
-      </Tooltip>
+      <Button
+        variant="contained"
+        size="medium"
+        startIcon={<BookmarksIcon />}
+        onClick={() => setBookmarksModalOpen(true)}
+        sx={{
+          position: 'fixed',
+          bottom: { xs: 70, sm: 24 },
+          right: 24,
+          zIndex: 1050,
+          px: 1.75,
+          py: 0.9,
+        }}
+      >
+        Bookmarks
+        <ShortcutBadge varName="Open_Bookmarks" />
+      </Button>
 
       <BookmarksModal
         open={bookmarksModalOpen}

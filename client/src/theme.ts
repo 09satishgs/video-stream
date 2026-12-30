@@ -59,10 +59,9 @@ export const appTheme = createTheme({
           margin: 0,
           padding: 0,
           overflowX: 'hidden',
-          '&.tv-mode-active *:focus-visible, &.tv-mode-active [data-tv-focused="true"]': {
+          '&.tv-mode-active *:focus, &.tv-mode-active *:focus-visible, &.tv-mode-active [data-tv-focused="true"]': {
             outline: `3px solid ${COLORS.white}`,
             outlineOffset: '2px',
-            backgroundColor: COLORS.grayHover,
           },
         },
         '*::-webkit-scrollbar': {

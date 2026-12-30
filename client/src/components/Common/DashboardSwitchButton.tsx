@@ -31,6 +31,8 @@ export const DashboardSwitchButton: React.FC = () => {
         component="a"
         href={dashboardUrl}
         aria-label="Switch App (Dashboard)"
+        tabIndex={-1}
+        data-tv-unfocusable="true"
         sx={{
           position: 'fixed',
           bottom: 20,

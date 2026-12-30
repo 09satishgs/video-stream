@@ -29,7 +29,7 @@ export const DebugToastProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setMessages((prev) => [...prev.slice(-4), { id, text }]);
       setTimeout(() => {
         setMessages((prev) => prev.filter((m) => m.id !== id));
-      }, 4500);
+      }, 10000);
     },
     [enabled]
   );
@@ -42,6 +42,28 @@ export const DebugToastProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     registerDebugLogger(log);
     return () => registerDebugLogger(null);
   }, [log]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mods = [
+        e.ctrlKey ? 'Ctrl' : null,
+        e.altKey ? 'Alt' : null,
+        e.shiftKey ? 'Shift' : null,
+        e.metaKey ? 'Meta' : null,
+      ]
+        .filter(Boolean)
+        .join('+');
+      const legacyCode = (e as unknown as { keyCode?: number; which?: number }).keyCode ?? 0;
+      const whichCode = (e as unknown as { which?: number }).which ?? 0;
+      log(
+        `KEY: "${e.key}" | code: "${e.code}" | keyCode: ${legacyCode} | which: ${whichCode} | loc: ${e.location}${mods ? ` | mods: ${mods}` : ''
+        }`
+      );
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [enabled, log]);
 
   return (
     <DebugToastContext.Provider value={{ enabled, setEnabled, messages, log, dismiss }}>

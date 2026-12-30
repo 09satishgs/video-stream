@@ -26,6 +26,7 @@ export interface MediaCardProps {
   folderBadge?: string;
   selectable?: boolean;
   selected?: boolean;
+  tvMode?: boolean;
   onClick: () => void;
   onContextMenu?: (e: React.MouseEvent<HTMLElement>) => void;
 }
@@ -40,6 +41,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
   folderBadge,
   selectable,
   selected,
+  tvMode = false,
   onClick,
   onContextMenu,
 }) => {
@@ -176,9 +178,9 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           )}
         </Box>
 
-        <Box sx={{ p: 0.75, pr: onContextMenu ? 3.25 : 0.75 }}>
+        <Box sx={{ p: tvMode ? 1.25 : 0.75, pr: onContextMenu ? (tvMode ? 5 : 3.25) : 0.75 }}>
           <Typography
-            variant="body2"
+            variant={tvMode ? 'body1' : 'body2'}
             noWrap
             sx={{ fontWeight: 600, color: COLORS.white, lineHeight: 1.25 }}
             title={title}
@@ -195,7 +197,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({
 
       {onContextMenu && (
         <IconButton
-          size="small"
+          size={tvMode ? 'medium' : 'small'}
           aria-label="More options"
           onClick={(e) => {
             e.stopPropagation();
@@ -203,14 +205,14 @@ export const MediaCard: React.FC<MediaCardProps> = ({
           }}
           sx={{
             position: 'absolute',
-            bottom: 4,
-            right: 2,
-            p: 0.35,
+            bottom: tvMode ? 6 : 4,
+            right: tvMode ? 4 : 2,
+            p: tvMode ? 1 : 0.35,
             color: COLORS.grayMuted,
             '&:hover': { color: COLORS.white, backgroundColor: COLORS.grayHover },
           }}
         >
-          <MoreVertIcon fontSize="small" />
+          <MoreVertIcon fontSize={tvMode ? 'medium' : 'small'} />
         </IconButton>
       )}
     </Card>
